@@ -1,4 +1,4 @@
-import { Box, Typography, CardContent, Divider } from "@mui/material";
+import { Typography, CardContent, Divider } from "@mui/material";
 import ThemedCard from "../../../components/ui/ThemedCard.jsx";
 import ArchiveCourseSection from "./ArchiveCourseSection";
 

@@ -10,7 +10,6 @@ import {
   Chip,
   alpha,
 } from "@mui/material";
-import { Clock } from "lucide-react";
 import { formatEasternDateTime, daysUntilDue } from "../../../utils/easternTime.js";
 
 export const UpcomingDeadlinesTable = ({ assignments, onAssignmentClick }) => {

@@ -1,4 +1,5 @@
-import { roundNumber, formatNumber, numberOrNull } from "../../../utils/numberUtils.js";
+import { getLetterGrade } from '../../../utils/gradingUtils.js';
+import { roundNumber, formatNumber } from "../../../utils/numberUtils.js";
 import { useEffect, useState } from "react";
 import {
   Dialog,
@@ -47,24 +48,6 @@ import { excludeNonStudents } from "../../../utils/GradebookUtils.js";
 import { hasInstructorAccess } from "../../../utils/auth.js";
 
 // Helper functions
-function getLetterGrade(grade) {
-  grade = numberOrNull(grade);
-  if (grade >= 90) return "A";
-  if (grade >= 80) return "B";
-  if (grade >= 70) return "C";
-  if (grade >= 60) return "D";
-  return "F";
-}
-
-function getGradeColor(grade) {
-  grade = numberOrNull(grade);
-  if (grade >= 90) return "success";
-  if (grade >= 80) return "info";
-  if (grade >= 70) return "warning";
-  if (grade >= 60) return "default";
-  return "error";
-}
-
 export default function AssignmentDetailModal({ open, onClose, assignmentId }) {
   const theme = useTheme();
   const [activeTab, setActiveTab] = useState(0);

@@ -31,7 +31,7 @@ import TrendingUpIcon from '@mui/icons-material/TrendingUp'
 import AccessTimeIcon from '@mui/icons-material/AccessTime'
 import LeaderboardIcon from '@mui/icons-material/Leaderboard'
 import { formatDateTime, formatMinutes } from '../utils/formatting.js'
-import { API_CONFIG, fetchJson, getActiveUserId } from '../utils/api.js'
+import { fetchJson, getActiveUserId } from '../utils/api.js'
 import { isInstructorRole } from '../utils/auth.js'
 import { gradebookSummaryQuery, studentDashboardQuery } from '../context/CoursesContext.jsx'
 import ThemedCard from '../components/ui/ThemedCard.jsx'
@@ -105,10 +105,8 @@ export default function Dashboard() {
     sandbox: sandboxData,
     user: runtimeUser,
     assignmentPath,
-    assignmentsPath,
     activeCourseId,
   } = useAppRuntime()
-  const courseId = activeCourseId ?? API_CONFIG.courseId
   const courseIdForApi = sandbox ? null : (activeCourseId ?? null)
   const userId = sandbox ? runtimeUser.id : getActiveUserId()
 

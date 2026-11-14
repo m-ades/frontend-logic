@@ -51,11 +51,6 @@ const addDaysToIso = (isoString, days) => {
   return date.toISOString()
 }
 
-const numericTimestamp = (value) => {
-  const parsed = Number(value)
-  return Number.isFinite(parsed) ? parsed : null
-}
-
 const cloneItems = (items = []) => items.map((item) => ({
   ...item,
   proofs: (item.proofs || []).map((proof) => ({ ...proof })),

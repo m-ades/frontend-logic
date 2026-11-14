@@ -47,7 +47,7 @@ const readStoredActiveCourseId = (userId) => {
     const raw = window.localStorage.getItem(activeCourseStorageKey(userId));
     const id = Number(raw);
     return Number.isFinite(id) ? id : null;
-  } catch (error) {
+  } catch {
     return null;
   }
 };
@@ -56,7 +56,7 @@ const writeStoredActiveCourseId = (userId, courseId) => {
   if (typeof window === "undefined" || !userId) return;
   try {
     window.localStorage.setItem(activeCourseStorageKey(userId), String(courseId));
-  } catch (error) {
+  } catch {
     // ignore storage errors
   }
 };

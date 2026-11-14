@@ -58,12 +58,6 @@ const hasSubmittedProof = (proof) => {
   ) || proof?.lastStatus != null || Number.isFinite(Number(proof?.rawScore))
 }
 
-const assignmentPercent = (grade) => {
-  const maxScore = Number(grade?.max_score) || 0
-  const finalScore = grade?.final_score ?? grade?.raw_score ?? null
-  return maxScore > 0 && finalScore != null ? (finalScore / maxScore) * 100 : 0
-}
-
 export function SandboxProvider({ children }) {
   const [state, setState] = useState(() => readStoredState() || createInitialState())
 

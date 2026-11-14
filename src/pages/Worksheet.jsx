@@ -153,7 +153,7 @@ function RealWorksheetContent() {
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({ ended_ms_ago: questionSessionEndedMsAgo(lastActivityRef.current, staleEnd) }),
             })
-          } catch (err) {
+          } catch {
             // ignore for now
           } finally {
             if (questionSessionId.current === closingSessionId) {
@@ -182,7 +182,7 @@ function RealWorksheetContent() {
             if (questionSessionId.current) {
               scheduleIdleTimeoutRef.current()
             }
-          } catch (err) {
+          } catch {
             /*
             give up for this attempt instead of hot-looping against a failing
             endpoint - the next activity/focus/question-switch event will retry.

@@ -29,7 +29,7 @@ test('grade labels colors and distributions use unrounded boundaries', () => {
   for (const [score, letter] of [[0, 'F'], [59.9994, 'F'], [59.9995, 'F'], [69.9, 'D'], [79.9, 'C'], [89.346, 'B'], [89.9, 'B'], [89.9994, 'B'], [89.9995, 'B'], [90, 'A'], [100, 'A']]) {
     assert.equal(getLetterGrade(score, scale), letter);
     assert.equal(getGradeColor(score, scale), scale.find(g => g.letter === letter).color);
-    const distribution = calculateGradeDistribution([{ grades: { a: score } }], scale);
+    const distribution = calculateGradeDistribution([getStudentAverage({ grades: { a: score } })], scale);
     assert.equal(distribution.find(g => g.count === 1).grade, letter);
     assert.equal(distribution.reduce((sum, g) => sum + g.count, 0), 1);
   }
@@ -49,11 +49,12 @@ test('distribution respects supplied averages and missing work with default and 
     { grades: {} },
     { grades: { a: NaN, b: null } },
   ];
-  const distribution = calculateGradeDistribution(students);
+  const averages = students.map(getStudentAverage);
+  const distribution = calculateGradeDistribution(averages);
   assert.equal(distribution.find(g => g.grade === 'B').count, 1);
   assert.equal(distribution.reduce((sum, g) => sum + g.count, 0), 1);
-  assert.deepEqual(calculateGradeDistribution(students, null), distribution);
-  assert.deepEqual(calculateGradeDistribution(students, []), []);
+  assert.deepEqual(calculateGradeDistribution(averages, null), distribution);
+  assert.deepEqual(calculateGradeDistribution(averages, []), []);
   const custom = [{ letter: 'pass', minPercent: 82.5, maxPercent: 100 }, { letter: 'fail', minPercent: 0, maxPercent: 82 }];
   assert.equal(getLetterGrade(82.4995, custom), 'fail');
   assert.equal(getLetterGrade(82.4994, custom), 'fail');

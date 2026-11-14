@@ -1,5 +1,4 @@
 import { numberOrNull } from "./numberUtils.js";
-import { getStudentAverage } from "./GradebookUtils.js";
 
 // selects the highest lower bound cleared without rounding and returns no match for invalid grades
 function findGrade(percentage, gradingScale) {
@@ -11,21 +10,21 @@ function findGrade(percentage, gradingScale) {
 }
 
 // returns the letter for the unrounded percentage or a dash when no grade matches
-export function getLetterGrade(percentage, gradingScale) {
+export function getLetterGrade(percentage, gradingScale = getDefaultGradingScale()) {
   const grade = findGrade(percentage, gradingScale);
 
   return grade ? grade.letter : "—";
 }
 
 // returns the color for the unrounded percentage or default when no grade matches
-export function getGradeColor(percentage, gradingScale) {
+export function getGradeColor(percentage, gradingScale = getDefaultGradingScale()) {
   const grade = findGrade(percentage, gradingScale);
 
   return grade ? grade.color : "default";
 }
 
 // returns the standard chip color for the unrounded percentage or default when unavailable
-export function getGradeColorVariant(percentage, gradingScale) {
+export function getGradeColorVariant(percentage, gradingScale = getDefaultGradingScale()) {
   const grade = findGrade(percentage, gradingScale);
 
   if (!grade) return "default";
@@ -43,7 +42,7 @@ export function getGradeColorVariant(percentage, gradingScale) {
 }
 
 // counts unrounded student averages in scale order with default scale fallback and skips missing or unmatched grades
-export function calculateGradeDistribution(students, gradingScale) {
+export function calculateGradeDistribution(averages, gradingScale) {
   const scale = Array.isArray(gradingScale) ? gradingScale : getDefaultGradingScale();
   const distribution = scale.map((grade) => ({
     grade: grade.letter,
@@ -54,8 +53,8 @@ export function calculateGradeDistribution(students, gradingScale) {
     maxPercent: grade.maxPercent,
   }));
 
-  students.forEach((student) => {
-    const grade = findGrade(getStudentAverage(student), scale);
+  averages.forEach((average) => {
+    const grade = findGrade(average, scale);
     if (grade) distribution[scale.indexOf(grade)].count++;
   });
 

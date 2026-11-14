@@ -9,8 +9,7 @@ import {
   CartesianGrid,
   Tooltip,
   ResponsiveContainer,
-  ReferenceLine,
-} from "recharts";
+  } from "recharts";
 
 const CustomLineTooltip = ({ active, payload }) => {
   if (active && payload && payload.length) {

@@ -6,6 +6,7 @@ import CancelIcon from '@mui/icons-material/Cancel'
 import WarningAmberIcon from '@mui/icons-material/WarningAmber'
 import AddIcon from '@mui/icons-material/Add'
 import ErrorBoundary from '../ui/ErrorBoundary.jsx'
+import TabPanel from '../ui/TabPanel.jsx'
 import LogicProblem from './LogicProblem.jsx'
 import { ProblemContext } from './ProblemContext.jsx'
 import { allowPartialForProof, displayScoreForProof } from '../../utils/problemHelpers.js'
@@ -15,47 +16,19 @@ import { updateRulebookForProblem, useLayoutDispatch } from '../../context/Layou
 import QuestionAttemptOverrideDialog from '../ui/assignments/QuestionAttemptOverrideDialog.jsx'
 import useIsPhone from '../../hooks/useIsPhone.js'
 
-function TabPanel(props) {
-  const { children, value, index, ...other } = props;
-  const isActive = value === index;
-
-  return (
-    <div
-      role="tabpanel"
-      hidden={!isActive}
-      id={`vertical-tabpanel-${index}`}
-      aria-labelledby={`vertical-tab-${index}`}
-      style={{ 
-        flexGrow: 1, 
-        width: '100%', 
-        minWidth: 0,
-        position: 'relative',
-        overflowX: 'hidden',
-        overflowY: 'visible',
-      }}
-      {...other}
-    >
-      {isActive && (
-        <Box 
-          sx={{ 
-            // let page scroll
-            pl: { xs: 0, md: 3 }, 
-            pr: { xs: 0, md: 3 }, 
-            pt: { xs: 2, md: 0 }, 
-            pb: 0, 
-            overflowX: 'auto',
-            overflowY: 'visible',
-            minWidth: 0, 
-            width: '100%',
-            maxWidth: '100%',
-            WebkitOverflowScrolling: 'touch',
-          }}
-        >
-          {children}
-        </Box>
-      )}
-    </div>
-  );
+const panelStyle = { flexGrow: 1, width: '100%', minWidth: 0, position: 'relative', overflowX: 'hidden', overflowY: 'visible' }
+// the panel scrolls sideways for wide tables and leaves vertical scrolling to the page
+const panelContentSx = {
+  pl: { xs: 0, md: 3 },
+  pr: { xs: 0, md: 3 },
+  pt: { xs: 2, md: 0 },
+  pb: 0,
+  overflowX: 'auto',
+  overflowY: 'visible',
+  minWidth: 0,
+  width: '100%',
+  maxWidth: '100%',
+  WebkitOverflowScrolling: 'touch',
 }
 
 function a11yProps(index) {
@@ -462,7 +435,14 @@ export default function ProblemTabs({
           }
           return (
             <ProblemContext.Provider key={proof.id} value={context}>
-              <TabPanel value={currentProofIndex} index={idx}>
+              <TabPanel
+                value={currentProofIndex}
+                index={idx}
+                id={`vertical-tabpanel-${idx}`}
+                aria-labelledby={`vertical-tab-${idx}`}
+                style={panelStyle}
+                contentSx={panelContentSx}
+              >
                 <Stack spacing={3} sx={{ minWidth: 0 }}>
                   {canGrantAttempts && isMobile && (
                     <Box sx={{ display: 'flex', justifyContent: 'flex-end' }}>

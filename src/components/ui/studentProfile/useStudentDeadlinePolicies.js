@@ -65,7 +65,7 @@ export default function useStudentDeadlinePolicies({
           : "0";
         setExtraLateDays(lateDaysValue);
         setLatePenaltyWaived(Boolean(record?.late_penalty_waived));
-      } catch (err) {
+      } catch {
         if (!isMounted) return;
         setAccommodationError("Failed to load accommodations.");
       } finally {
@@ -86,7 +86,7 @@ export default function useStudentDeadlinePolicies({
         const map = await fetchDeadlineMap(courseActions, activeCourseId, student.id);
         if (!isMounted) return;
         setDeadlineMap(map);
-      } catch (err) {
+      } catch {
         if (!isMounted) return;
         setDeadlineMap({});
       }
@@ -111,13 +111,13 @@ export default function useStudentDeadlinePolicies({
       await courseActions.saveAccommodations?.(activeCourseId, student.id, payload);
       try {
         setDeadlineMap(await fetchDeadlineMap(courseActions, activeCourseId, student.id));
-      } catch (err) {
+      } catch {
         // keep existing deadlines
       }
       setAccommodationSaved(true);
       setAccommodationAnchorEl(null);
       setTimeout(() => setAccommodationSaved(false), 1500);
-    } catch (err) {
+    } catch {
       setAccommodationError("Failed to save accommodations.");
     } finally {
       setAccommodationLoading(false);
@@ -146,7 +146,7 @@ export default function useStudentDeadlinePolicies({
       await courseActions.saveDeadline?.(activeCourseId, assignmentId, student.id, iso);
       try {
         setDeadlineMap(await fetchDeadlineMap(courseActions, activeCourseId, student.id));
-      } catch (err) {
+      } catch {
         setDeadlineMap((prev) => ({
           ...prev,
           [assignmentId]: {
@@ -157,7 +157,7 @@ export default function useStudentDeadlinePolicies({
       }
       setExtensionAnchorEl(null);
       setExtensionPopoverAssignmentId(null);
-    } catch (err) {
+    } catch {
       setExtensionError("Failed to save extension.");
     } finally {
       setExtensionSaving(false);
