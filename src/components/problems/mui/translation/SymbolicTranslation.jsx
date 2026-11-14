@@ -10,7 +10,7 @@ import RichText from '../../../ui/RichText.jsx'
 import { tidyFormula } from '@logic-app/logic-engine/symbolic/formula.js'
 import { sanitizeRichHtml } from '../../../../utils/sanitizeRichHtml.js'
 import {
-  ST_PREDICATE_VARIABLES,
+  PREDICATE_VARIABLES,
   getConstantLettersFromKey,
   getConstantLettersFromPromptAndKey,
   getPredicateLettersFromKey,
@@ -140,7 +140,7 @@ export default function SymbolicTranslation({ proof, savedState, onStateChange }
             ? getConstantLettersFromPromptAndKey(rawPrompt, symbolizationKey, 3)
             : []))
     : []
-  const variableLetters = isPredicate ? ST_PREDICATE_VARIABLES : []
+  const variableLetters = isPredicate ? PREDICATE_VARIABLES : []
   // plain letters are typeable so desktop only gets subscripted ones
   const indexedLetterButtons = allowIndexedSymbols
     ? (isPredicate

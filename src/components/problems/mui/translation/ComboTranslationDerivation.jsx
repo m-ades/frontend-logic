@@ -14,7 +14,7 @@ import {
   normalizeIndexedSymbols,
 } from '../../../../lib/indexedSymbols.js'
 import {
-  ST_PREDICATE_VARIABLES,
+  PREDICATE_VARIABLES,
   getConstantLettersFromKey,
   getFormulaKeyboardConfig,
   getPredicateLettersFromKey,
@@ -26,7 +26,7 @@ import useIsPhone from '../../../../hooks/useIsPhone.js'
 import {
   formatArgumentLine,
   getExpectedArgument,
-  isWellformedArgument,
+  parseArgumentStatus,
   unwrapAnswer,
 } from './argumentAnswer.js'
 
@@ -70,7 +70,7 @@ function getArgumentKeyboardConfig(
     const constantLetters = isPredicate
       ? (constantsFromKey.length > 0 ? constantsFromKey : [])
       : []
-    const variableLetters = isPredicate ? ST_PREDICATE_VARIABLES : []
+    const variableLetters = isPredicate ? PREDICATE_VARIABLES : []
     return isPredicate
       ? {
           isPredicateMode: true,
@@ -175,19 +175,10 @@ export default function ComboTranslationDerivation({ proof, savedState, onStateC
     })
   }
 
-  const parseStatus = useMemo(() => {
-    if (!argumentLine) {
-      return { ok: false, reason: '', parsed: null }
-    }
-    const parsed = parseArgumentLine(argumentLine)
-    if (parsed.error) {
-      return { ok: false, reason: parsed.error, parsed: null }
-    }
-    if (!isWellformedArgument(parsed, Formula)) {
-      return { ok: false, reason: 'Fix the argument line before starting the derivation.', parsed: null }
-    }
-    return { ok: true, reason: '', parsed }
-  }, [Formula, argumentLine])
+  const parseStatus = useMemo(
+    () => parseArgumentStatus(argumentLine, Formula, 'Fix the argument line before starting the derivation.'),
+    [Formula, argumentLine]
+  )
 
   const argumentKeyboardConfig = useMemo(
     () => getArgumentKeyboardConfig(

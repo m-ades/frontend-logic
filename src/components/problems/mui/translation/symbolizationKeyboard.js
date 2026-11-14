@@ -81,7 +81,7 @@ export function getVariableLettersOnly(symbolizationKey) {
 }
 
 export const ST_CONSTANT_POOL = 'abcdefghijklmnopqrstuvw'.split('') // exclude x,y,z
-export const ST_PREDICATE_VARIABLES = ['x', 'y', 'z']
+export const PREDICATE_VARIABLES = ['x', 'y', 'z']
 
 export function getConstantLettersFromPromptAndKey(promptText, symbolizationKey, count = 3) {
   const prompt = typeof promptText === 'string' ? promptText : String(promptText ?? '')

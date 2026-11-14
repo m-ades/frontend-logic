@@ -3,13 +3,11 @@ import { alpha } from '@mui/material/styles'
 import { formatDerivationRuleName } from '../../../lib/derivationRules.js'
 import { getProofSymbolButtons } from '../../ui/logic-engine/symbolButtons.js'
 import {
-  PREDICATE_VARIABLES,
   getConstantLettersFromFormulasAndKey,
   getConstantLettersFromPrompt,
-  getPredicateLettersFromKey,
   getPropositionalLettersFromFormulas,
-  isPredicateLogicKey,
 } from './derivationUtils.js'
+import { PREDICATE_VARIABLES, getPredicateLettersFromKey, isPredicateLogicKey } from '../mui/translation/symbolizationKeyboard.js'
 
 export const AUTO_CHECK_STORAGE_KEY = 'logic-app:autocheck-enabled'
 export const RULE_INPUT_MODE_KEY = 'logic-app:derivation-rule-input-mode'

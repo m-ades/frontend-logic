@@ -25,3 +25,15 @@ export function isWellformedArgument({ premises, conclusion }, Formula) {
 export function formatArgumentLine({ premises, conclusion }) {
   return `${premises.join(' / ')} // ${conclusion}`
 }
+
+// parses an argument line, reason explains why it cannot be used yet
+export function parseArgumentStatus(argumentLine, Formula, fixReason, quantifierSymbols = []) {
+  if (!argumentLine) return { ok: false, reason: '', parsed: null }
+  if (quantifierSymbols.length > 0 && new RegExp(`[${quantifierSymbols.join('')}]`).test(argumentLine)) {
+    return { ok: false, reason: 'Truth tables do not support quantifiers.', parsed: null }
+  }
+  const parsed = parseArgumentLine(argumentLine)
+  if (parsed.error) return { ok: false, reason: parsed.error, parsed: null }
+  if (!isWellformedArgument(parsed, Formula)) return { ok: false, reason: fixReason, parsed: null }
+  return { ok: true, reason: '', parsed }
+}

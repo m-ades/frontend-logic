@@ -8,7 +8,6 @@ import { SLASH_SEPARATOR_BUTTONS } from '../../../ui/logic-engine/symbolButtons.
 import TruthTableEditor from '../../truth-table/TruthTableEditor.jsx'
 import { buildTruthTableSubmissionData } from '../../truth-table/truthTableUi.js'
 import getFormulaClass from '@logic-app/logic-engine/symbolic/formula.js'
-import { parseArgumentLine } from '@logic-app/logic-engine/argumentLine.js'
 import { useProblemChecker } from '../../../../hooks/useProblemChecker.js'
 import { getNotation, getSymbols } from '../../../../lib/logicSystems.js'
 import {
@@ -16,7 +15,7 @@ import {
   normalizeIndexedSymbols,
 } from '../../../../lib/indexedSymbols.js'
 import { parseSymbolizationKeyFromPrompt } from './symbolizationKeyboard.js'
-import { formatArgumentLine, getExpectedArgument, isWellformedArgument } from './argumentAnswer.js'
+import { formatArgumentLine, getExpectedArgument, parseArgumentStatus } from './argumentAnswer.js'
 import useIsPhone from '../../../../hooks/useIsPhone.js'
 
 export default function ComboTranslationTruthTable({ proof, savedState, onStateChange }) {
@@ -56,30 +55,12 @@ export default function ComboTranslationTruthTable({ proof, savedState, onStateC
     })
   }
 
-  const parseStatus = useMemo(() => {
-    if (!argumentLine) {
-      return { ok: false, reason: '', parsed: null }
-    }
-    const quantSymbols = [syntax?.symbols?.FORALL, syntax?.symbols?.EXISTS].filter(Boolean)
-    if (quantSymbols.length > 0) {
-      const quantRegex = new RegExp(`[${quantSymbols.join('')}]`)
-      if (quantRegex.test(argumentLine)) {
-        return {
-          ok: false,
-          reason: 'Truth tables do not support quantifiers.',
-          parsed: null,
-        }
-      }
-    }
-    const parsed = parseArgumentLine(argumentLine)
-    if (parsed.error) {
-      return { ok: false, reason: parsed.error, parsed: null }
-    }
-    if (!isWellformedArgument(parsed, Formula)) {
-      return { ok: false, reason: 'Fix the argument line before building the table.', parsed: null }
-    }
-    return { ok: true, reason: '', parsed }
-  }, [Formula, argumentLine])
+  const parseStatus = useMemo(() => parseArgumentStatus(
+    argumentLine,
+    Formula,
+    'Fix the argument line before building the table.',
+    [syntax?.symbols?.FORALL, syntax?.symbols?.EXISTS].filter(Boolean)
+  ), [Formula, argumentLine, syntax])
 
   const tableProof = useMemo(() => {
     if (!parseStatus.ok || !parseStatus.parsed) return null
