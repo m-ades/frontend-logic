@@ -5,14 +5,11 @@ import CheckCircleIcon from '@mui/icons-material/CheckCircle'
 import CancelIcon from '@mui/icons-material/Cancel'
 import WarningAmberIcon from '@mui/icons-material/WarningAmber'
 import AddIcon from '@mui/icons-material/Add'
-import ProofEditor from './ProofEditor.jsx'
 import ErrorBoundary from '../ui/ErrorBoundary.jsx'
 import LogicProblem from './LogicProblem.jsx'
-import TruthTableEditor from './truth-table/TruthTableEditor.jsx'
-import { ProblemNavigationContext } from './ProblemNavigationContext.jsx'
+import { ProblemContext } from './ProblemContext.jsx'
 import { allowPartialForProof, displayScoreForProof } from '../../utils/problemHelpers.js'
 import InstructorQuestionEditor from './InstructorQuestionEditor.jsx'
-import { isDerivationProblemType } from '../../lib/logicSystems.js'
 import { PROBLEM_TYPES, blankProblem, problemSectionLabel } from '../../lib/problemTypes.js'
 import { updateRulebookForProblem, useLayoutDispatch } from '../../context/LayoutContext.jsx'
 import QuestionAttemptOverrideDialog from '../ui/assignments/QuestionAttemptOverrideDialog.jsx'
@@ -112,6 +109,14 @@ export default function ProblemTabs({
   // lift fullscreen so Next keeps fullscreen and shows next question in fullscreen
   const [fullScreenOpen, setFullScreenOpen] = React.useState(false)
   const [fullScreenFocusTarget, setFullScreenFocusTarget] = React.useState(null)
+  const openFullScreen = (focusTarget) => {
+    setFullScreenFocusTarget(focusTarget ?? null)
+    setFullScreenOpen(true)
+  }
+  const closeFullScreen = () => {
+    setFullScreenOpen(false)
+    setFullScreenFocusTarget(null)
+  }
 
   const [createAnchorEl, setCreateAnchorEl] = React.useState(null)
   const [createProof, setCreateProof] = React.useState(null)
@@ -441,19 +446,22 @@ export default function ProblemTabs({
         )}
       </Box>
         {proofs.map((proof, idx) => {
-          const isFirst = idx === 0
-          const isLast = idx >= proofs.length - 1
-          const handlePrev = isFirst ? null : () => handleTabChange(null, idx - 1)
-          const handleNext = isLast ? null : () => handleTabChange(null, idx + 1)
-          const problemLabel = `Problem ${idx + 1}`
+          const context = {
+            problem: proof,
+            label: `Problem ${idx + 1}`,
+            solved: completedProofs.has(proof.id),
+            onSolved: () => onProofComplete(proof.id),
+            score: displayScoreForProof(proof, questionScores[proof.questionId]),
+            total: proofs.length,
+            isAssignmentLocked,
+            isInstructorView,
+            onQuestionSaved,
+            onPrev: idx === 0 ? null : () => handleTabChange(null, idx - 1),
+            onNext: idx >= proofs.length - 1 ? null : () => handleTabChange(null, idx + 1),
+            fullScreen: { open: fullScreenOpen, focusTarget: fullScreenFocusTarget, openFullScreen, closeFullScreen },
+          }
           return (
-            <ProblemNavigationContext.Provider
-              key={proof.id}
-              value={{
-                onPrev: handlePrev,
-                onNext: handleNext,
-              }}
-            >
+            <ProblemContext.Provider key={proof.id} value={context}>
               <TabPanel value={currentProofIndex} index={idx}>
                 <Stack spacing={3} sx={{ minWidth: 0 }}>
                   {canGrantAttempts && isMobile && (
@@ -469,96 +477,20 @@ export default function ProblemTabs({
                     </Box>
                   )}
                   <Box sx={{ minWidth: 0 }}>
-                      <ErrorBoundary scoped message="This problem failed to load. Other problems still work.">
-                      {(() => {
-                        const savedState = getSavedProofState(proof.id)
-                        // the proof carries the course system
-                        const logicSystem = proof.logicSystem
-                        const isDerivation = !proof.type || isDerivationProblemType(proof.type)
-                        const shouldAttachAttempts = !isDerivation && proof.type
-                        const savedStateWithAttempts = shouldAttachAttempts
-                          ? { ...(savedState || {}), attemptCount: proof.attemptCount ?? 0, solved: completedProofs.has(proof.id) }
-                          : savedState
-
-                        if (proof.type === 'truth-table') {
-                          return (
-                            <TruthTableEditor
-                              proof={proof}
-                              problemLabel={problemLabel}
-                              savedState={savedStateWithAttempts}
-                              onStateChange={(state) => handleProofStateChange(proof.id, state, {
-                                assignmentQuestionId: proof.questionId
-                              })}
-                              onProofComplete={onProofComplete}
-                              isAssignmentLocked={isAssignmentLocked}
-                              isInstructorView={isInstructorView}
-                              onQuestionSaved={onQuestionSaved}
-                              logicSystem={logicSystem}
-                            />
-                          )
-                        }
-
-                        if (isDerivation) {
-                          // only worksheets 14-16 and practice set (17) use derivation
-                          // default to derivation if type is not specified (backwards compatibility)
-                          const derivationQuestionKey = JSON.stringify({
-                            premises: proof.premises || [],
-                            conclusion: proof.conclusion || '',
-                          })
-                          return (
-                            <ProofEditor
-                              key={`proof-${proof.id}-${derivationQuestionKey}`}
-                              proof={proof}
-                              problemLabel={problemLabel}
-                              onProofComplete={onProofComplete}
-                              savedState={savedStateWithAttempts}
-                              onStateChange={(state, options = {}) => handleProofStateChange(proof.id, state, {
-                                assignmentQuestionId: proof.questionId,
-                                immediate: Boolean(options.immediate),
-                              })}
-                              isAssignmentLocked={isAssignmentLocked}
-                              fullScreenOpen={fullScreenOpen}
-                              fullScreenFocusTarget={fullScreenFocusTarget}
-                              onOpenFullScreen={(focusTarget) => {
-                                setFullScreenFocusTarget(focusTarget ?? null)
-                                setFullScreenOpen(true)
-                              }}
-                              onCloseFullScreen={() => {
-                                setFullScreenOpen(false)
-                                setFullScreenFocusTarget(null)
-                              }}
-                              totalQuestions={proofs.length}
-                              isCurrentCorrect={completedProofs.has(proof.id)}
-                              currentQuestionScore={displayScoreForProof(proof, questionScores[proof.questionId])}
-                              isInstructorView={isInstructorView}
-                              onQuestionSaved={onQuestionSaved}
-                              logicSystem={logicSystem}
-                            />
-                          )
-                        }
-
-                        return (
-                          <LogicProblem
-                            key={`proof-${proof.id}`}
-                            proof={proof}
-                            problemLabel={problemLabel}
-                            onProofComplete={onProofComplete}
-                            savedState={savedStateWithAttempts}
-                            onStateChange={(state) => handleProofStateChange(proof.id, state, {
-                              assignmentQuestionId: proof.questionId
-                            })}
-                            isAssignmentLocked={isAssignmentLocked}
-                            isInstructorView={isInstructorView}
-                            onQuestionSaved={onQuestionSaved}
-                            logicSystem={logicSystem}
-                          />
-                        )
-                      })()}
-                      </ErrorBoundary>
+                    <ErrorBoundary scoped message="This problem failed to load. Other problems still work.">
+                      <LogicProblem
+                        proof={proof}
+                        savedState={getSavedProofState(proof.id)}
+                        onStateChange={(state, options) => handleProofStateChange(proof.id, state, {
+                          assignmentQuestionId: proof.questionId,
+                          immediate: Boolean(options?.immediate),
+                        })}
+                      />
+                    </ErrorBoundary>
                   </Box>
                 </Stack>
               </TabPanel>
-            </ProblemNavigationContext.Provider>
+            </ProblemContext.Provider>
           )
         })}
       {canGrantAttempts && (

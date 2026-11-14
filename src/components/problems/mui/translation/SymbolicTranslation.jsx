@@ -1,13 +1,11 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react'
 import { Box, Typography } from '@mui/material'
-import InstructorQuestionEditor from '../../InstructorQuestionEditor.jsx'
 import ProblemFrame from '../frame/ProblemFrame.jsx'
-import ProblemSetButtons from '../frame/ProblemSetButtons.jsx'
 import FormulaField from '../inputs/FormulaField.jsx'
 import SymbolButtonRow from '../../../ui/logic-engine/SymbolButtonRow.jsx'
 import { IDENTITY_BUTTON, SLASH_SEPARATOR_BUTTONS, THEREFORE_SEPARATOR_BUTTONS } from '../../../ui/logic-engine/symbolButtons.js'
+import { useDraftSave } from '../../../../hooks/useDraftSave.js'
 import { useProblemChecker } from '../../../../hooks/useProblemChecker.js'
-import SolutionReveal from '../../SolutionReveal.jsx'
 import RichText from '../../../ui/RichText.jsx'
 import { tidyFormula } from '@logic-app/logic-engine/symbolic/formula.js'
 import { sanitizeRichHtml } from '../../../../utils/sanitizeRichHtml.js'
@@ -61,26 +59,19 @@ function resolveTranslationText(rawPrompt, explicitSentence) {
   }
 }
 
-export default function SymbolicTranslation({
-  problem,
-  proof,
-  answer,
-  onStateChange,
-  onComplete,
-  savedState,
-  assignmentQuestionId,
-  attemptLimit,
-  readOnly = false,
-  hideActions = false,
-  suppressReveal = false,
-  isAssignmentLocked = false,
-  isInstructorView = false,
-  onQuestionSaved,
-  problemLabel,
-  logicSystem,
-}) {
+export default function SymbolicTranslation({ proof, savedState, onStateChange }) {
+  const { logicSystem } = proof
+  const translation = proof.translation || proof.description || ''
+  const problem = typeof translation === 'string'
+    ? { prompt: translation, legend: proof.legend || '' }
+    : {
+        ...translation,
+        legend: proof.legend ?? translation.legend ?? '',
+        prompt: translation.prompt || proof.description || '',
+        question_snapshot: proof.snapshot || {},
+      }
+  const answer = proof.answer
   const isPhone = useIsPhone()
-  const editorRef = useRef(null)
   const notation = getNotation(logicSystem)
   const symbols = getSymbols(logicSystem)
   const normalizeAnswer = useCallback(
@@ -105,15 +96,12 @@ export default function SymbolicTranslation({
   // separator keys must remain available when the answer key is hidden
   const separatorButtons = notation === 'calgary' ? THEREFORE_SEPARATOR_BUTTONS : SLASH_SEPARATOR_BUTTONS
   const allowIndexedSymbols = notation === 'calgary'
-  const openEdit = () => editorRef.current?.open?.()
   const [inputValue, setInputValue] = useState(
     () => displayAnswer(savedState?.ans || '')
   )
   const formulaInputRef = useRef(null)
   const hasHydratedRef = useRef(false)
-  const saveTimerRef = useRef(null)
-  const pendingSaveRef = useRef(null)
-  const lastSavedValueRef = useRef(null)
+  const draft = useDraftSave(onStateChange, 200)
   const rawPrompt = problem?.prompt || problem?.question_snapshot?.prompt || ''
   const explicitSentence = problem?.sentence || problem?.question_snapshot?.sentence || ''
   const { prompt, sentence } = useMemo(
@@ -158,49 +146,23 @@ export default function SymbolicTranslation({
         .map((letter) => ({ insert: letter, label: letter }))
     : []
 
-  const scheduleStateSave = useCallback((nextValue) => {
-    if (!onStateChange) return
-    const tidied = normalizeAnswer(nextValue)
-    if (saveTimerRef.current) {
-      clearTimeout(saveTimerRef.current)
-    }
-    pendingSaveRef.current = () => {
-      saveTimerRef.current = null
-      if (lastSavedValueRef.current === tidied) return
-      lastSavedValueRef.current = tidied
-      onStateChange({ ans: tidied })
-    }
-    saveTimerRef.current = setTimeout(pendingSaveRef.current, 200)
-  }, [normalizeAnswer, onStateChange])
-  const applyTidiedValue = useCallback((value) => {
-    if (readOnly) return
+  const scheduleStateSave = (value) => draft.later({ ans: normalizeAnswer(value) })
+  const applyTidiedValue = (value) => {
     const displayed = displayAnswer(value)
     setInputValue(displayed)
     scheduleStateSave(displayed)
-  }, [displayAnswer, readOnly, scheduleStateSave])
+  }
   
-  const { status, message, isChecking, handleCheck, handleStartOver, setMessage, attemptCount, maxAttempts, isLocked, showSolution } = useProblemChecker({
+  const checker = useProblemChecker({
     answer,
-    problemType: 'symbolic-translation',
     question: problem,
     getAnswer: () => normalizeAnswer(inputValue),
-    onComplete,
-    isDisabled: () => !isCompleteTranslationAnswer(inputValue, notation),
-    resetInput: () => {
-      setInputValue('')
-      lastSavedValueRef.current = ''
-    },
+    isIncomplete: !isCompleteTranslationAnswer(inputValue, notation),
+    reset: () => setInputValue(''),
     onStateChange: (state) => {
-      if (state?.ans !== undefined) {
-        setInputValue(displayAnswer(state.ans))
-        lastSavedValueRef.current = normalizeAnswer(state.ans)
-      }
-      onStateChange?.(state)
+      if (state?.ans !== undefined) setInputValue(displayAnswer(state.ans))
+      draft.now(state)
     },
-    assignmentQuestionId,
-    attemptLimit,
-    initialAttemptCount: savedState?.attemptCount ?? 0,
-    solved: savedState?.solved,
   })
 
   useEffect(() => {
@@ -209,41 +171,22 @@ export default function SymbolicTranslation({
       hasHydratedRef.current = true
       const tidied = normalizeAnswer(savedState.ans)
       setInputValue(displayAnswer(tidied))
-      lastSavedValueRef.current = tidied
     }
   }, [displayAnswer, normalizeAnswer, savedState?.ans])
 
-  useEffect(() => () => {
-    if (saveTimerRef.current) {
-      clearTimeout(saveTimerRef.current)
-      pendingSaveRef.current()
-    }
-  }, [])
 
   return (
     <ProblemFrame
-      problemLabel={problemLabel}
+      checker={checker}
       prompt={prompt}
-      isInstructorView={isInstructorView && !!proof}
-      onEditQuestion={proof ? openEdit : undefined}
-      status={status}
-      message={message}
-      onCloseStatus={() => setMessage('')}
-      actionNode={!hideActions ? (
-        <ProblemSetButtons
-          onCheck={handleCheck}
-          onStartOver={handleStartOver}
-          isChecking={isChecking}
-          isDisabled={!isCompleteTranslationAnswer(inputValue, notation) || isLocked || isAssignmentLocked}
-          align="flex-start"
-          attemptCount={attemptCount}
-          attemptLimit={maxAttempts}
-          isInstructorView={isInstructorView}
+      solution={
+        <FormulaField
+          value={displayAnswer(answer ?? '')}
+          readOnly
+          aria-label="Correct translation"
+          logicSystem={logicSystem}
         />
-      ) : null}
-      editorNode={isInstructorView && proof ? (
-        <InstructorQuestionEditor ref={editorRef} proof={proof} isInstructorView onSaved={onQuestionSaved} trigger="none" logicSystem={logicSystem} />
-      ) : null}
+      }
     >
       {sentence && (
         <Box
@@ -293,13 +236,11 @@ export default function SymbolicTranslation({
         ref={formulaInputRef}
         value={inputValue}
         onValueChange={(value) => {
-          if (readOnly) return
           setInputValue(value)
           scheduleStateSave(value)
         }}
         onBlur={() => applyTidiedValue(inputValue)}
-        readOnly={readOnly}
-        onEnterKey={!readOnly && !hideActions ? handleCheck : undefined}
+        onEnterKey={() => checker.check()}
         placeholder={hasMultipleStatements
           ? (hasConclusion
               ? (notation === 'calgary'
@@ -323,23 +264,12 @@ export default function SymbolicTranslation({
         <Box sx={{ mt: 1 }}>
           <SymbolButtonRow
             inputRef={formulaInputRef}
-            disabled={readOnly}
             includeQuantifiers={isPredicate}
             showBackspace={false}
             logicSystem={logicSystem}
             extraInsertButtons={[...indexedLetterButtons, ...separatorButtons.desktop]}
           />
         </Box>
-      )}
-      {!suppressReveal && (
-        <SolutionReveal show={showSolution}>
-          <FormulaField
-            value={displayAnswer(answer ?? '')}
-            readOnly
-            aria-label="Correct translation"
-            logicSystem={logicSystem}
-          />
-        </SolutionReveal>
       )}
     </ProblemFrame>
   )

@@ -4,9 +4,7 @@ import {
   Stack,
   Typography,
 } from '@mui/material'
-import InstructorQuestionEditor from '../InstructorQuestionEditor.jsx'
 import ProofEditor from '../ProofEditor.jsx'
-import ProblemSetButtons from '../mui/frame/ProblemSetButtons.jsx'
 import FormulaField from '../mui/inputs/FormulaField.jsx'
 import SymbolButtonRow from '../../ui/logic-engine/SymbolButtonRow.jsx'
 import { getProofSymbolButtons, THEREFORE_SEPARATOR_BUTTONS } from '../../ui/logic-engine/symbolButtons.js'
@@ -84,21 +82,9 @@ function getSavedDerivationState(savedState) {
 prems are fixed premises and lines are the derived formulas with the conclusion last
 the student owns blank formulas, missing justification parts and the argument text
 */
-export default function ProofArgumentExtraction({
-  proof,
-  onStateChange,
-  onComplete,
-  savedState,
-  assignmentQuestionId,
-  attemptLimit,
-  isAssignmentLocked = false,
-  isInstructorView = false,
-  onQuestionSaved,
-  problemLabel,
-  logicSystem,
-}) {
+export default function ProofArgumentExtraction({ proof, savedState, onStateChange }) {
+  const { logicSystem } = proof
   const isPhone = useIsPhone()
-  const editorRef = useRef(null)
   const argumentInputRef = useRef(null)
   const [resetVersion, setResetVersion] = useState(0)
   const snapshot = proof?.questionSnapshot
@@ -162,40 +148,24 @@ export default function ProofArgumentExtraction({
     emitState({ derivationState: state })
   }, [emitState])
 
-  const resetInputs = useCallback(() => {
-    setArgumentLine('')
-    setDerivationState(null)
-    setResetVersion((value) => value + 1)
-    onStateChange?.({ argumentLine: '', derivationState: null })
-  }, [onStateChange])
-
-  const handleCheckerStateChange = useCallback((state) => {
-    // the shared reset sends a second empty answer after this problem has already cleared both fields
-    if (state && Object.keys(state).length === 1 && state.ans === undefined) return
-    emitState(state)
-  }, [emitState])
-
-  const { status, message, isChecking, handleCheck, handleStartOver, setMessage, attemptCount, maxAttempts, isLocked } =
-    useProblemChecker({
-      answer: null,
-      problemType: 'proof-argument-extraction',
-      question: snapshot,
-      options: { ...(proof?.options || snapshot?.options || {}), logicSystem, notation },
-      getAnswer: () => ({
-        argumentLine,
-        proof: unwrapProof(derivationState),
-      }),
-      onComplete,
-      isDisabled: () => (
-        !hasArgumentShape(argumentLine, premises.length, Formula)
-        || !isProofFilledIn(derivationState, premises, fixedLines)
-      ),
-      resetInput: resetInputs,
-      onStateChange: handleCheckerStateChange,
-      assignmentQuestionId,
-      attemptLimit,
-      initialAttemptCount: savedState?.attemptCount ?? 0,
-    })
+  const checker = useProblemChecker({
+    answer: null,
+    question: snapshot,
+    options: { ...(proof?.options || snapshot?.options || {}), logicSystem, notation },
+    getAnswer: () => ({
+      argumentLine,
+      proof: unwrapProof(derivationState),
+    }),
+    isIncomplete: !hasArgumentShape(argumentLine, premises.length, Formula)
+      || !isProofFilledIn(derivationState, premises, fixedLines),
+    reset: () => {
+      setArgumentLine('')
+      setDerivationState(null)
+      setResetVersion((value) => value + 1)
+      return { argumentLine: '', derivationState: null }
+    },
+    onStateChange: emitState,
+  })
 
   const derivationProof = useMemo(() => ({
     ...proof,
@@ -207,55 +177,16 @@ export default function ProofArgumentExtraction({
   }), [conclusion, premises, proof, snapshot?.options, snapshot?.ruleset])
   const derivationKey = `${resetVersion}-${JSON.stringify(premises)}-${JSON.stringify(fixedLines)}`
 
-  const submitDisabled = isLocked
-    || isAssignmentLocked
-    || !hasArgumentShape(argumentLine, premises.length, Formula)
-    || !isProofFilledIn(derivationState, premises, fixedLines)
-
   return (
-    <ProblemFrame
-      expandForContent
-      problemLabel={problemLabel}
-      prompt={prompt}
-      isInstructorView={isInstructorView}
-      onEditQuestion={() => editorRef.current?.open?.()}
-      status={status}
-      message={message}
-      onCloseStatus={() => setMessage('')}
-      actionNode={
-        <ProblemSetButtons
-          onCheck={handleCheck}
-          onStartOver={handleStartOver}
-          isChecking={isChecking}
-          isDisabled={submitDisabled}
-          align="flex-start"
-          attemptCount={attemptCount}
-          attemptLimit={maxAttempts}
-          isInstructorView={isInstructorView}
-        />
-      }
-      editorNode={isInstructorView ? (
-        <InstructorQuestionEditor
-          ref={editorRef}
-          proof={proof}
-          isInstructorView
-          onSaved={onQuestionSaved}
-          trigger="none"
-          logicSystem={logicSystem}
-        />
-      ) : null}
-    >
+    <ProblemFrame checker={checker} expandForContent prompt={prompt}>
       <Stack spacing={2.5}>
         <ProofEditor
           key={derivationKey}
           proof={derivationProof}
           savedState={derivationState}
           onStateChange={handleDerivationChange}
-          onProofComplete={() => {}}
-          isAssignmentLocked={isAssignmentLocked}
           fixedLines={fixedLines}
           hideActions
-          logicSystem={logicSystem}
         />
 
         <Box sx={{ width: '100%', maxWidth: '34rem' }}>

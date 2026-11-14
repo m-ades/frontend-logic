@@ -1,30 +1,53 @@
-import { useMemo, useState, useEffect, useRef, useCallback, useId } from 'react'
+import { useMemo, useState, useEffect, useCallback, useId } from 'react'
+import getFormulaClass from '@logic-app/logic-engine/symbolic/formula.js'
+import getSyntax from '@logic-app/logic-engine/symbolic/libsyntax.js'
+import { multiTables } from '@logic-app/logic-engine/symbolic/libsemantics.js'
 import {
   Box,
   Stack,
   Typography,
   Button,
 } from '@mui/material'
-import InstructorQuestionEditor from '../InstructorQuestionEditor.jsx'
-import ProblemSetButtons from '../mui/frame/ProblemSetButtons.jsx'
 import ProblemFrame, { sectionLabelSx } from '../mui/frame/ProblemFrame.jsx'
 import TruthTableGrid from './TruthTableGrid.jsx'
 import { SubquestionChoiceList } from '../mui/choice/ChoiceGroup.jsx'
 import { getSubquestionChoices, isMultiSelectSubquestion, normalizeSubquestionSelection } from '@logic-app/logic-engine/multiple-choice-utils.js'
 import { useProblemChecker } from '../../../hooks/useProblemChecker.js'
-import SolutionReveal from '../SolutionReveal.jsx'
+import { useProblem } from '../ProblemContext.jsx'
 import PromptText from '../../ui/PromptText.jsx'
-import { rowsEqual, matrixEqual, clearDebounce, scheduleDebouncedChange } from '../../../utils/tablePerf.js'
+import { rowsEqual, matrixEqual } from '../../../utils/tablePerf.js'
+import { useDraftSave } from '../../../hooks/useDraftSave.js'
 import { getNotation } from '../../../lib/logicSystems.js'
-import { formatTruthTableStatements, SELECTOR_LANE_WIDTH } from './truthTableUi.js'
+import { formatTruthTableStatements, SELECTOR_LANE_WIDTH, tokenizeTruthTableHeader } from './truthTableUi.js'
 import { logicStatementsToTex } from '../../../lib/logicTex.js'
 import MathJaxFormula from '../../ui/MathJaxFormula.jsx'
 
-const DEFAULT_TOGGLE = ['T', 'F']
+const LETTER_RANGE = 'A-Za-zΑ-Ωα-ω'
+
+// nonclassical tables keep each sentence letter with its connective
+const tokenizeNonclassical = (statement) => {
+  if (!statement) return []
+  const normalized = statement
+    .replace(/\s/g, '')
+    .replaceAll('↔︎', '↔')
+    .replace(new RegExp(`([${LETTER_RANGE})\\]\\}])v([${LETTER_RANGE}\\(\\[\\{])`, 'g'), '$1V$2')
+  const matches = Array.from(normalized.matchAll(new RegExp(`[(\\[{]*[${LETTER_RANGE}~&V→↔][)\\]}]*`, 'g'))).map((match) => match[0])
+  return matches.length ? matches : [statement]
+}
+
+const tokenizeClassical = (statement, syntax, Formula, notation) => {
+  if (!statement) return []
+  const tokens = tokenizeTruthTableHeader(statement, syntax)
+  if (tokens.length) return tokens
+  try {
+    return multiTables([Formula.from(statement)], notation)?.tables?.[0]?.tokens ?? []
+  } catch {
+    return []
+  }
+}
 
 // normalize truth value cycle
-const normalizeToggleValues = (raw, fallback) => {
-  const base = Array.isArray(fallback) && fallback.length ? fallback : DEFAULT_TOGGLE
+const normalizeToggleValues = (raw, base) => {
   if (!Array.isArray(raw)) return base
   const cleaned = raw
     .map((v) => String(v || '').trim().toUpperCase())
@@ -53,58 +76,44 @@ const isStackedLayout = (layout) => {
   return ['stacked', 'argument-block', 'vertical', 'column', 'premises-first'].includes(layout)
 }
 
-export default function SandboxTruthTable({
-  problem,
-  proof,
-  answer,
-  onStateChange,
-  onComplete,
-  savedState,
-  assignmentQuestionId,
-  attemptLimit,
-  readOnly = false,
-  hideActions = false,
-  isAssignmentLocked = false,
-  isInstructorView = false,
-  onQuestionSaved,
-  problemType,
-  tokenizeStatement,
-  toggleValues,
-  defaultToggleValues = DEFAULT_TOGGLE,
-  tokenTextTransform = 'uppercase',
-  problemLabel,
-  logicSystem,
-}) {
+// indirect and nonclassical tables share this sandbox with graded choices below it
+export default function SandboxTruthTable({ proof, savedState, onStateChange }) {
+  const { isAssignmentLocked = false } = useProblem()
+  const { logicSystem, type: problemType } = proof
+  const isNonclassical = problemType === 'nonclassical-truth-table'
+  const data = (isNonclassical ? proof.nonclassicalTruthTable : proof.indirectTruthTable)
+    || { prompt: proof.description || '', choices: proof.choices || [] }
+  const mcQuestions = useMemo(() => {
+    if (Array.isArray(data.questions) && data.questions.length > 0) return data.questions
+    if (!Array.isArray(data.choices) || data.choices.length === 0) return []
+    return [{
+      prompt: data.choicePrompt || '',
+      choices: data.choices,
+      answerIndex: proof.answerIndex ?? proof.answer ?? (Array.isArray(proof.answerIndices) ? proof.answerIndices[0] : undefined),
+    }]
+  }, [data, proof.answer, proof.answerIndex, proof.answerIndices])
+  const problem = useMemo(() => ({ ...data, questions: mcQuestions, subquestions: mcQuestions }), [data, mcQuestions])
+  const answer = mcQuestions.length
+    ? mcQuestions.map((question) => question.answerIndex ?? question.answer ?? question.correctIndex)
+    : proof.answer
   const instanceId = useId()
-  const editorRef = useRef(null)
-  const openEdit = () => editorRef.current?.open?.()
   const prompt = problem?.prompt || ''
   const argument = problem?.argument || {}
-  const mcQuestions = useMemo(() => {
-    if (Array.isArray(problem?.questions) && problem.questions.length > 0) {
-      return problem.questions
-    }
-    if (Array.isArray(problem?.choices) && problem.choices.length > 0) {
-      return [{
-        prompt: problem?.choicePrompt || '',
-        choices: problem.choices,
-        answerIndex: problem?.answerIndex ?? problem?.answer,
-      }]
-    }
-    return []
-  }, [problem?.answer, problem?.answerIndex, problem?.choicePrompt, problem?.choices, problem?.questions])
   const layout = argument.layout || problem?.layout
   const labels = useMemo(() => getArgumentLabels(argument), [argument])
   const notation = getNotation(logicSystem)
+  const syntax = useMemo(() => getSyntax(notation), [notation])
+  const Formula = useMemo(() => getFormulaClass(notation), [notation])
+  const tokenizeStatement = useCallback(
+    (statement) => (isNonclassical ? tokenizeNonclassical(statement) : tokenizeClassical(statement, syntax, Formula, notation)),
+    [Formula, isNonclassical, notation, syntax]
+  )
   const isHurley = notation === 'hurley'
   const statementText = formatTruthTableStatements(labels, notation, Boolean(argument.conclusion))
   const statementTex = logicStatementsToTex(labels, Boolean(argument.conclusion))
   const tableSpecs = useMemo(() => {
     return labels.map((statement) => {
-      let tokens = []
-      if (tokenizeStatement) {
-        tokens = tokenizeStatement(statement) || []
-      }
+      let tokens = tokenizeStatement(statement) || []
       if (!tokens.length) {
         tokens = statement ? [statement] : []
       }
@@ -116,8 +125,8 @@ export default function SandboxTruthTable({
     })
   }, [labels, tokenizeStatement])
   const normalizedToggleValues = useMemo(
-    () => normalizeToggleValues(toggleValues, defaultToggleValues),
-    [toggleValues, defaultToggleValues]
+    () => (isNonclassical ? normalizeToggleValues(problem.truthValueToggle, ['T', 'F', 'N']) : ['T', 'F']),
+    [isNonclassical, problem.truthValueToggle]
   )
   const sandboxCellCount = useMemo(
     () => tableSpecs.reduce((count, table) => count + table.tokens.length, 0),
@@ -132,7 +141,6 @@ export default function SandboxTruthTable({
     )),
     [mcQuestions, savedState?.ans, savedState?.answers]
   )
-  const emptySelections = () => mcQuestions.map((question) => isMultiSelectSubquestion(question) ? [] : '')
   const hasIncompleteSelection = (selectedValues) => selectedValues.some((value) => (
     Array.isArray(value) ? value.length === 0 : value === ''
   ))
@@ -153,7 +161,7 @@ export default function SandboxTruthTable({
   const [sandboxRows, setSandboxRows] = useState(() => initialSandboxRows)
   const [selectedColumns, setSelectedColumns] = useState([])
   const [selectedRows, setSelectedRows] = useState([])
-  const onStateChangeTimerRef = useRef(null)
+  const draft = useDraftSave(onStateChange)
 
   useEffect(() => {
     setSelectedValues((prev) => (rowsEqual(prev, initialSelections) ? prev : initialSelections))
@@ -167,20 +175,13 @@ export default function SandboxTruthTable({
     setSelectedColumns([])
   }, [sandboxCellCount])
 
-  useEffect(() => () => clearDebounce(onStateChangeTimerRef), [])
-
-  const scheduleStateChange = useCallback((next) => {
-    scheduleDebouncedChange(onStateChangeTimerRef, onStateChange, next)
-  }, [onStateChange])
+  const saveDraft = (answers, rows) => draft.later({ answers, ans: answers[0] ?? '', sandboxRows: rows })
 
   const handleChoiceChange = (index, value) => {
-    if (readOnly) return
-    setSelectedValues((prev) => {
-      const next = [...prev]
-      next[index] = value
-      scheduleStateChange({ answers: next, ans: next[0] ?? '', sandboxRows })
-      return next
-    })
+    const next = [...selectedValues]
+    next[index] = value
+    setSelectedValues(next)
+    saveDraft(next, sandboxRows)
   }
 
   const tableOffsets = useMemo(() => {
@@ -218,25 +219,16 @@ export default function SandboxTruthTable({
     )
   }
 
+  const setRows = (next) => {
+    setSandboxRows(next)
+    saveDraft(selectedValues, next)
+  }
   const handleSandboxChange = (tableIndex, rowIndex, colIndex, value) => {
-    if (readOnly) return
-    const flatIndex = tableOffsets[tableIndex] + colIndex
-    setSandboxRows((prev) => {
-      const next = prev.map((row, idx) => (idx === rowIndex ? [...row] : row))
-      next[rowIndex][flatIndex] = value
-      scheduleStateChange({ answers: selectedValues, ans: selectedValues[0] ?? '', sandboxRows: next })
-      return next
-    })
+    const next = sandboxRows.map((row, idx) => (idx === rowIndex ? [...row] : row))
+    next[rowIndex][tableOffsets[tableIndex] + colIndex] = value
+    setRows(next)
   }
-
-  const handleAddRow = () => {
-    if (readOnly) return
-    setSandboxRows((prev) => {
-      const next = [...prev, [...defaultRow]]
-      scheduleStateChange({ answers: selectedValues, ans: selectedValues[0] ?? '', sandboxRows: next })
-      return next
-    })
-  }
+  const handleAddRow = () => setRows([...sandboxRows, [...defaultRow]])
 
   const correctIndices = Array.isArray(answer)
     ? answer
@@ -259,65 +251,42 @@ export default function SandboxTruthTable({
       }),
     [correctIndices, mcQuestions]
   )
-  const { status, message, isChecking, handleCheck, handleStartOver, setMessage, attemptCount, maxAttempts, isLocked, showSolution } =
-    useProblemChecker({
-      answer,
-      problemType,
-      question: problem,
-      getAnswer: () => ({
-        answers: selectedValues,
-        ans: selectedValues[0] ?? '',
-        sandboxRows,
-      }),
-      onComplete,
-      isDisabled: () => hasIncompleteSelection(selectedValues) || mcQuestions.length === 0,
-      resetInput: () => {
-        const reset = [[...defaultRow]]
-        const answers = emptySelections()
-        setSelectedValues(answers)
-        setSandboxRows(reset)
-        onStateChange?.({ answers, ans: answers[0] ?? '', sandboxRows: reset })
-      },
-      onStateChange,
-      assignmentQuestionId,
-      attemptLimit,
-      initialAttemptCount: savedState?.attemptCount ?? 0,
-      solved: savedState?.solved,
-      hasSolution: solutionItems.length > 0,
-    })
+  const checker = useProblemChecker({
+    answer,
+    question: problem,
+    getAnswer: () => ({
+      answers: selectedValues,
+      ans: selectedValues[0] ?? '',
+      sandboxRows,
+    }),
+    isIncomplete: hasIncompleteSelection(selectedValues) || mcQuestions.length === 0,
+    reset: () => {
+      const answers = mcQuestions.map((question) => isMultiSelectSubquestion(question) ? [] : '')
+      setSelectedValues(answers)
+      setSandboxRows([[...defaultRow]])
+      return { answers, ans: answers[0] ?? '', sandboxRows: [[...defaultRow]] }
+    },
+    onStateChange: draft.now,
+    hasSolution: solutionItems.length > 0,
+  })
 
   return (
     <ProblemFrame
-      problemLabel={problemLabel}
+      checker={checker}
       prompt={prompt}
       expandForContent
-      isInstructorView={isInstructorView && !!proof}
-      onEditQuestion={proof ? openEdit : undefined}
-      status={status}
-      message={message}
-      onCloseStatus={() => setMessage('')}
-      actionNode={!hideActions ? (
-        <ProblemSetButtons
-          onCheck={handleCheck}
-          onStartOver={handleStartOver}
-          isChecking={isChecking}
-          isDisabled={mcQuestions.length === 0 || hasIncompleteSelection(selectedValues) || isLocked || isAssignmentLocked}
-          align="flex-start"
-          attemptCount={attemptCount}
-          attemptLimit={maxAttempts}
-          isInstructorView={isInstructorView}
-        />
-      ) : null}
-      editorNode={isInstructorView && proof ? (
-        <InstructorQuestionEditor
-          ref={editorRef}
-          proof={proof}
-          isInstructorView
-          onSaved={onQuestionSaved}
-          trigger="none"
-          logicSystem={logicSystem}
-        />
-      ) : null}
+      solution={
+        <Stack spacing={2}>
+          {solutionItems.map((item) => (
+            <Box key={item.key}>
+              <PromptText content={item.prompt} variant="subtitle2" sx={{ ...sectionLabelSx, mb: 0.5, fontWeight: 600 }} />
+              <Typography component="div" variant="body2" color="text.secondary">
+                {item.content}
+              </Typography>
+            </Box>
+          ))}
+        </Stack>
+      }
     >
             {argument.premises?.length > 0 && (
               <Box sx={{ width: '100%', display: 'flex', alignItems: 'flex-start', gap: 0.5 }}>
@@ -360,7 +329,6 @@ export default function SandboxTruthTable({
                       tables={sandboxTables}
                       tableInputs={sandboxTableInputs}
                       combined
-                      readOnly={readOnly}
                       selectedColumns={selectedColumns}
                       selectedRows={selectedRows}
                       onToggleColumn={toggleColumn}
@@ -371,7 +339,7 @@ export default function SandboxTruthTable({
                       shrinkWrap
                     />
                     <Box sx={{ display: 'flex', justifyContent: 'flex-end', mt: 0.25, width: '100%', pr: `${SELECTOR_LANE_WIDTH}px` }}>
-                      <Button size="small" variant="outlined" onClick={handleAddRow} disabled={readOnly}>
+                      <Button size="small" variant="outlined" onClick={handleAddRow}>
                         + Add row
                       </Button>
                     </Box>
@@ -383,9 +351,9 @@ export default function SandboxTruthTable({
             <SubquestionChoiceList
               questions={mcQuestions}
               selectedValues={selectedValues}
-              namePrefix={`${problemType}-${assignmentQuestionId ?? proof?.id ?? instanceId}-choice`}
+              namePrefix={`${problemType}-${proof.questionId ?? proof.id ?? instanceId}-choice`}
               promptSx={{ ...sectionLabelSx, fontWeight: 500 }}
-              disabled={readOnly || isLocked || isAssignmentLocked}
+              disabled={checker.isLocked || isAssignmentLocked}
               onSingleChange={(qIdx, value) => handleChoiceChange(qIdx, Number(value))}
               onMultiChange={(qIdx, index, checked) => {
                 const current = selectedValues[qIdx] || []
@@ -393,18 +361,6 @@ export default function SandboxTruthTable({
               }}
             />
 
-      <SolutionReveal show={showSolution} title="Correct Answer">
-        <Stack spacing={2}>
-          {solutionItems.map((item) => (
-              <Box key={item.key}>
-                <PromptText content={item.prompt} variant="subtitle2" sx={{ ...sectionLabelSx, mb: 0.5, fontWeight: 600 }} />
-                <Typography component="div" variant="body2" color="text.secondary">
-                  {item.content}
-                </Typography>
-              </Box>
-          ))}
-        </Stack>
-      </SolutionReveal>
     </ProblemFrame>
   )
 }

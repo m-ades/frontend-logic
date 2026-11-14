@@ -12,11 +12,9 @@ import {
   multiTables,
 } from '@logic-app/logic-engine/symbolic/libsemantics.js'
 import { fullTableMatch, allTrueAtRow } from '@logic-app/logic-engine/checkers/truth-tables.js'
-import ProblemSetButtons from '../mui/frame/ProblemSetButtons.jsx'
-import InstructorQuestionEditor from '../InstructorQuestionEditor.jsx'
 import ProblemFrame from '../mui/frame/ProblemFrame.jsx'
+import SolutionReveal from '../SolutionReveal.jsx'
 import TruthTableGrid from './TruthTableGrid.jsx'
-import TruthTableSection from './TruthTableSection.jsx'
 import {
   buildDisplaySolutionTables,
   buildTruthTableStatePayload,
@@ -26,15 +24,16 @@ import {
   formatTruthTableStatements,
   isAtomicTruthTableToken,
   normalizeSavedClassification,
-  submitTruthTableAnswer,
+  gradeTruthTableLocally,
   tokenizeTruthTableHeader,
 } from './truthTableUi.js'
 import {
   getTruthTableClassification,
 } from './truthTableClassification.js'
 import PromptText from '../../ui/PromptText.jsx'
-import { tablesEqual, clearDebounce, scheduleDebouncedChange } from '../../../utils/tablePerf.js'
-import { announceAssignmentSubmission } from '../../../utils/submissionRuntime.js'
+import { tablesEqual } from '../../../utils/tablePerf.js'
+import { useDraftSave } from '../../../hooks/useDraftSave.js'
+import { useProblemChecker } from '../../../hooks/useProblemChecker.js'
 import { getNotation } from '../../../lib/logicSystems.js'
 import { displayIndexedSymbolsForNotation } from '../../../lib/indexedSymbols.js'
 import { logicStatementsToTex } from '../../../lib/logicTex.js'
@@ -42,49 +41,16 @@ import MathJaxFormula from '../../ui/MathJaxFormula.jsx'
 import TruthTableClassification from './TruthTableClassification.jsx'
 import TruthTableFeedback from './TruthTableFeedback.jsx'
 
-export default function TruthTableEditor(props) {
-  const {
-    proof,
-    isInstructorView = false,
-    onQuestionSaved,
-    problemLabel,
-    logicSystem,
-  } = props
-  const editorRef = React.useRef(null)
-  const openEdit = () => editorRef.current?.open?.()
-  const editorNode = isInstructorView ? (
-    <InstructorQuestionEditor
-      ref={editorRef}
-      proof={proof}
-      isInstructorView
-      onSaved={onQuestionSaved}
-      trigger="none"
-      logicSystem={logicSystem}
-    />
-  ) : null
-
-  return <TruthTableEditorContent {...props} editorNode={editorNode} onEditQuestion={openEdit} />
-}
-
-function TruthTableEditorContent({
+export default function TruthTableEditor({
   proof,
   savedState,
   onStateChange,
-  onProofComplete,
-  hideActions = false,
-  suppressReveal = false,
+  // embedded tables live inside another problem that owns submitting and says when to reveal
   embedded = false,
+  reveal = false,
   solutionOnly = false,
-  parentStatus,
-  parentAttemptCount,
-  parentAttemptLimit,
-  isAssignmentLocked = false,
-  isInstructorView = false,
-  problemLabel,
-  logicSystem,
-  editorNode,
-  onEditQuestion,
 }) {
+  const { logicSystem } = proof
   const truthTable = proof?.truthTable ?? {}
   const notation = getNotation(logicSystem)
   const syntax = React.useMemo(() => getSyntax(notation), [notation])
@@ -193,12 +159,6 @@ function TruthTableEditorContent({
   )
 
   const [tableInputs, setTableInputs] = React.useState(derivedInitialTables)
-  const [status, setStatus] = React.useState('unanswered')
-  const [message, setMessage] = React.useState('')
-  const [isChecking, setIsChecking] = React.useState(false)
-  const [attemptCount, setAttemptCount] = React.useState(savedState?.attemptCount ?? 0)
-  const [attemptLimit, setAttemptLimit] = React.useState(proof?.attemptLimit ?? 3)
-  const assignmentQuestionId = proof?.questionId ?? null
   const [mcSelection, setMcSelection] = React.useState([])
   const [selectedColumns, setSelectedColumns] = React.useState([]) // [{ tableIndex, colIndex }, ...]
   const [selectedRows, setSelectedRows] = React.useState([]) // [rowIndex, ...]
@@ -222,56 +182,34 @@ function TruthTableEditorContent({
     [notation, proof?.id, statements]
   )
   const lastRestorationKeyRef = React.useRef(undefined)
-  const onStateChangeTimerRef = React.useRef(null)
-  React.useEffect(() => {
-    setAttemptLimit(proof?.attemptLimit ?? 3)
-  }, [proof?.attemptLimit])
-  React.useEffect(() => () => clearDebounce(onStateChangeTimerRef), [])
-  const scheduleStateChange = React.useCallback((nextState) => {
-    scheduleDebouncedChange(onStateChangeTimerRef, onStateChange, nextState)
-  }, [onStateChange])
+  const draft = useDraftSave(onStateChange)
+  const scheduleStateChange = draft.later
   const selectMainOperator = React.useCallback((tableIndex, colIndex) => {
     const next = { tableIndex, colIndex }
     setMainOperatorColumn(next)
     scheduleStateChange(buildTruthTableStatePayload(tableInputs, mcSelection, next, witnessRow))
-    if (status !== 'unanswered') {
-      setStatus('unanswered')
-      setMessage('')
-    }
-  }, [mcSelection, scheduleStateChange, status, tableInputs, witnessRow])
+    dismiss()
+  }, [mcSelection, scheduleStateChange, tableInputs, witnessRow])
   const clearMainOperator = React.useCallback(() => {
     setMainOperatorColumn(null)
     scheduleStateChange(buildTruthTableStatePayload(tableInputs, mcSelection, null, witnessRow))
-    if (status !== 'unanswered') {
-      setStatus('unanswered')
-      setMessage('')
-    }
-  }, [mcSelection, scheduleStateChange, status, tableInputs, witnessRow])
+    dismiss()
+  }, [mcSelection, scheduleStateChange, tableInputs, witnessRow])
   const selectWitnessRow = React.useCallback((rowIndex) => {
     setWitnessRow(rowIndex)
     scheduleStateChange(buildTruthTableStatePayload(tableInputs, mcSelection, mainOperatorColumn, rowIndex))
-    if (status !== 'unanswered') {
-      setStatus('unanswered')
-      setMessage('')
-    }
-  }, [mainOperatorColumn, mcSelection, scheduleStateChange, status, tableInputs])
+    dismiss()
+  }, [mainOperatorColumn, mcSelection, scheduleStateChange, tableInputs])
   const clearWitnessRow = React.useCallback(() => {
     setWitnessRow(null)
     scheduleStateChange(buildTruthTableStatePayload(tableInputs, mcSelection, mainOperatorColumn, null))
-    if (status !== 'unanswered') {
-      setStatus('unanswered')
-      setMessage('')
-    }
-  }, [mainOperatorColumn, mcSelection, scheduleStateChange, status, tableInputs])
+    dismiss()
+  }, [mainOperatorColumn, mcSelection, scheduleStateChange, tableInputs])
   const updateClassificationSelection = React.useCallback((next) => {
     setMcSelection(next)
-    clearDebounce(onStateChangeTimerRef)
-    onStateChange?.(buildTruthTableStatePayload(tableInputs, next, mainOperatorColumn, witnessRow))
-    if (status !== 'unanswered') {
-      setStatus('unanswered')
-      setMessage('')
-    }
-  }, [mainOperatorColumn, onStateChange, status, tableInputs, witnessRow])
+    draft.now(buildTruthTableStatePayload(tableInputs, next, mainOperatorColumn, witnessRow))
+    dismiss()
+  }, [draft, mainOperatorColumn, tableInputs, witnessRow])
 
   React.useEffect(() => {
     if (restorationKey === lastRestorationKeyRef.current) return
@@ -304,10 +242,7 @@ function TruthTableEditorContent({
     )
     setTableInputs(nextTables)
     scheduleStateChange(buildTruthTableStatePayload(nextTables, mcSelection, mainOperatorColumn, witnessRow))
-    if (status !== 'unanswered') {
-      setStatus('unanswered')
-      setMessage('')
-    }
+    dismiss()
   }
 
   const parsedInputTables = React.useMemo(
@@ -406,87 +341,14 @@ function TruthTableEditorContent({
       : baseMessage
   )
 
-  const handleCheck = async () => {
-    if (isChecking || attemptCount >= attemptLimit || isAssignmentLocked) return
-    setIsChecking(true)
-    try {
-      const result = await submitTruthTableAnswer({
-        assignmentQuestionId,
-        submissionData: buildTruthTableSubmissionData(kind, tableInputs, mcSelection, classificationEnabled, mainOperatorColumn, witnessRow),
-        question: { truthTable: { kind, statements } },
-        options: { ...proof?.options, ...truthTable?.options, notation, question: classificationEnabled },
-      })
-      if (result.mode === 'remote') {
-        const resp = result.response
-        if (typeof resp?.attempt_limit === 'number') {
-          setAttemptLimit(resp.attempt_limit)
-        }
-        const nextAttempt = resp?.submission?.attempt ?? Math.min(attemptCount + 1, attemptLimit)
-        setAttemptCount((prev) => resp?.submission?.attempt ?? Math.min(prev + 1, attemptLimit))
-        onStateChange?.({
-          ...buildTruthTableStatePayload(tableInputs, mcSelection, mainOperatorColumn, witnessRow),
-          attemptCount: nextAttempt,
-          lastSubmissionAt: Date.now(),
-          lastStatus: result.nextStatus,
-          rawScore: result.score != null ? result.score : (result.isCorrect ? 100 : 0),
-        })
-        announceAssignmentSubmission({
-          assignmentQuestionId,
-          attempt: resp?.submission?.attempt,
-          attemptLimit: resp?.attempt_limit,
-          isCorrect: result.isCorrect,
-          score: result.score,
-        })
-        if (result.isCorrect) {
-          setStatus('correct')
-          setMessage(finalizeMessage(result.message, 'correct'))
-          onProofComplete?.(proof.id)
-        } else if (result.nextStatus === 'partial') {
-          setStatus('partial')
-          setMessage(finalizeMessage(result.message, 'partial'))
-        } else {
-          setStatus(result.nextStatus)
-          setMessage(finalizeMessage(result.message, result.nextStatus))
-        }
-      } else {
-        const nextAttempt = Math.min(attemptCount + 1, attemptLimit)
-        setAttemptCount((prev) => Math.min(prev + 1, attemptLimit))
-        onStateChange?.({
-          ...buildTruthTableStatePayload(tableInputs, mcSelection, mainOperatorColumn, witnessRow),
-          attemptCount: nextAttempt,
-          lastSubmissionAt: Date.now(),
-          lastStatus: result.nextStatus,
-          rawScore: result.score,
-        })
-        if (result.isCorrect) {
-          setStatus('correct')
-          setMessage(finalizeMessage(result.message, 'correct'))
-          onProofComplete?.(proof.id)
-        } else {
-          setStatus(result.nextStatus)
-          setMessage(finalizeMessage(result.message, result.nextStatus))
-        }
-      }
-    } catch (err) {
-      setStatus('malfunction')
-      setMessage('Error submitting answer')
-    } finally {
-      setIsChecking(false)
-    }
-  }
-
-  const handleStartOver = () => {
-    if (attemptCount >= attemptLimit) return
+  const resetAnswer = () => {
     setTableInputs(resetTables)
-    clearDebounce(onStateChangeTimerRef)
-    onStateChange?.(buildTruthTableStatePayload(resetTables, [], null, null))
     setMcSelection([])
     setSelectedColumns([])
     setSelectedRows([])
     setMainOperatorColumn(null)
     setWitnessRow(null)
-    setStatus('unanswered')
-    setMessage('')
+    return buildTruthTableStatePayload(resetTables, [], null, null)
   }
   const isPrefilledCell = React.useCallback(
     ({ tableIndex, colIndex }) => isAtomicToken(tables[tableIndex]?.tokens?.[colIndex]),
@@ -508,6 +370,21 @@ function TruthTableEditorContent({
     () => buildDisplaySolutionTables(proof?.solution, solutionTablesFromProblem, proof?.description || 'Answer'),
     [proof?.description, proof?.solution, solutionTablesFromProblem]
   )
+  const hasSolution = displaySolutionTables.length > 0
+  const checker = useProblemChecker({
+    getAnswer: () => buildTruthTableSubmissionData(kind, tableInputs, mcSelection, classificationEnabled, mainOperatorColumn, witnessRow),
+    getState: () => buildTruthTableStatePayload(tableInputs, mcSelection, mainOperatorColumn, witnessRow),
+    gradeLocally: (submissionData) => gradeTruthTableLocally({
+      submissionData,
+      question: { truthTable: { kind, statements } },
+      options: { ...proof?.options, ...truthTable?.options, notation, question: classificationEnabled },
+    }),
+    reset: resetAnswer,
+    onStateChange: draft.now,
+    hasSolution,
+    formatMessage: finalizeMessage,
+  })
+  const { dismiss } = checker
 
   if (!hasTruthTable) {
     const diagnosticMessage = tableBuild.error === 'missing'
@@ -523,23 +400,36 @@ function TruthTableEditorContent({
     if (embedded) {
       return <Stack spacing={2} sx={{ px: 0, width: '100%' }}>{diagnostic}</Stack>
     }
-    return (
-      <ProblemFrame
-        problemLabel={problemLabel}
-        isInstructorView={isInstructorView}
-        onEditQuestion={onEditQuestion}
-        editorNode={editorNode}
-      >
-        {diagnostic}
-      </ProblemFrame>
-    )
+    return <ProblemFrame>{diagnostic}</ProblemFrame>
   }
 
-  const effectiveStatus = embedded && parentStatus != null ? parentStatus : status
-  const effectiveAttemptCount = embedded && parentAttemptCount != null ? parentAttemptCount : attemptCount
-  const effectiveAttemptLimit = embedded && parentAttemptLimit != null ? parentAttemptLimit : attemptLimit
-  const showSolution =
-    effectiveAttemptCount >= effectiveAttemptLimit && effectiveStatus !== 'correct' && !savedState?.solved && displaySolutionTables.length > 0
+  const solution = (
+    <>
+      <TruthTableGrid
+        tables={displaySolutionTables}
+        tableInputs={displaySolutionTables.map((table) => table.rows)}
+        combined={displaySolutionTables.length > 1}
+        readOnly
+        showHurleySeparators={showHurleySeparators}
+        withSelectors={false}
+        letterColumns={letterColumns}
+        letterRows={letterRows}
+      />
+      {classificationEnabled && solutionMcValues.length > 0 && (
+        <Box sx={{ mt: 2 }}>
+          <Typography component="p" variant="subtitle1" sx={{ fontWeight: 600, color: 'primary.main' }}>
+            Correct classification
+          </Typography>
+          <Typography variant="body1" sx={{ mt: 1 }}>
+            {solutionMcValues
+              .map((v) => classificationOptions.find((o) => o.value === v)?.label ?? v)
+              .join(', ')}
+          </Typography>
+        </Box>
+      )}
+    </>
+  )
+  if (solutionOnly) return hasSolution ? solution : null
 
   const promptContent = (proof.description || truthTable.prompt)
     ? (
@@ -610,98 +500,19 @@ function TruthTableEditorContent({
             onChange={updateClassificationSelection}
           />
         )}
-        {!suppressReveal && showSolution && (!hideActions || embedded) && (
-          <>
-            <TruthTableSection title="Correct Answer">
-              <TruthTableGrid
-                tables={displaySolutionTables}
-                tableInputs={displaySolutionTables.map((table) => table.rows)}
-                combined={displaySolutionTables.length > 1}
-                readOnly
-                showHurleySeparators={showHurleySeparators}
-                withSelectors={false}
-                letterColumns={letterColumns}
-                letterRows={letterRows}
-              />
-            </TruthTableSection>
-            {classificationEnabled && solutionMcValues.length > 0 && (
-              <Box sx={{ mt: 2 }}>
-                <Typography component="p" variant="subtitle1" sx={{ fontWeight: 600, color: 'primary.main' }}>
-                  Correct classification
-                </Typography>
-                <Typography variant="body1" sx={{ mt: 1 }}>
-                  {solutionMcValues
-                    .map((v) => classificationOptions.find((o) => o.value === v)?.label ?? v)
-                    .join(', ')}
-                </Typography>
-              </Box>
-            )}
-          </>
-        )}
+        {embedded && <SolutionReveal show={reveal && hasSolution}>{solution}</SolutionReveal>}
       </Stack>
     </Box>
   )
 
-  if (solutionOnly && embedded && displaySolutionTables.length > 0) {
-    return (
-      <Stack spacing={2} sx={{ px: 0, width: '100%' }}>
-        <TruthTableSection title="Correct Answer">
-          <TruthTableGrid
-            tables={displaySolutionTables}
-            tableInputs={displaySolutionTables.map((table) => table.rows)}
-            combined={displaySolutionTables.length > 1}
-            readOnly
-            showHurleySeparators={showHurleySeparators}
-            withSelectors={false}
-            letterColumns={letterColumns}
-            letterRows={letterRows}
-          />
-        </TruthTableSection>
-        {classificationEnabled && solutionMcValues.length > 0 && (
-          <Box sx={{ mt: 2 }}>
-            <Typography component="p" variant="subtitle1" sx={{ fontWeight: 600, color: 'primary.main' }}>
-              Correct classification
-            </Typography>
-            <Typography variant="body1" sx={{ mt: 1 }}>
-              {solutionMcValues
-                .map((v) => classificationOptions.find((o) => o.value === v)?.label ?? v)
-                .join(', ')}
-            </Typography>
-          </Box>
-        )}
-      </Stack>
-    )
-  }
-
+  if (embedded) return tableCard
   return (
-    embedded ? (
-      tableCard
-    ) : (
       <ProblemFrame
-        problemLabel={problemLabel}
+        checker={checker}
         expandForContent
-        isInstructorView={isInstructorView}
-        onEditQuestion={onEditQuestion}
-        status={status}
-        message={message}
-        onCloseStatus={() => setMessage('')}
-        actionNode={!hideActions ? (
-          <ProblemSetButtons
-            onCheck={handleCheck}
-            onStartOver={handleStartOver}
-            isChecking={isChecking}
-            isDisabled={attemptCount >= attemptLimit || isAssignmentLocked}
-            align="flex-start"
-            attemptCount={attemptCount}
-            attemptLimit={attemptLimit}
-            isInstructorView={isInstructorView}
-            sx={{ mt: 0 }}
-          />
-        ) : null}
-        editorNode={editorNode}
+        solution={solution}
       >
         {tableCard}
       </ProblemFrame>
-    )
   )
 }

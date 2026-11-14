@@ -1,162 +1,139 @@
-/*
- * Shared hook for problem checking logic used across all problem components in the mui folder
- * handles state management, answer validation, checking answers and resetting problems.
- */
-import { useState, useEffect } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { localCheck } from '../lib/logic-engine/common.js'
+import { useProblem } from '../components/problems/ProblemContext.jsx'
 import { announceAssignmentSubmission, buildPersistedSubmissionState, shouldUseApiValidation, submitApiValidation } from '../utils/submissionRuntime.js'
 
+const DEFAULT_MESSAGES = { correct: 'Correct!', partial: 'Partially correct.', incorrect: 'Incorrect.' }
+
+/*
+one submit pipeline for every problem type
+assignments grade on the server and practice grades locally with the engine or gradeLocally
+attempts sync from the problem and never go down so a late prop cannot undo a submission
+*/
 export function useProblemChecker({
   answer,
-  problemType,
   question,
   options,
   getAnswer,
-  onComplete,
-  isDisabled,
-  resetInput,
+  getState,
+  gradeLocally,
+  isIncomplete = false,
+  reset,
   onStateChange,
-  assignmentQuestionId,
-  attemptLimit = 10,
-  initialAttemptCount = 0,
-  solved = false,
   hasSolution = true,
-}) {
+  formatMessage = (text) => text,
+} = {}) {
+  const { problem = {}, solved = false, onSolved, isAssignmentLocked = false } = useProblem()
   const [status, setStatus] = useState('unanswered')
   const [message, setMessage] = useState('')
   const [isChecking, setIsChecking] = useState(false)
-  const [attemptCount, setAttemptCount] = useState(initialAttemptCount)
-  const [maxAttempts, setMaxAttempts] = useState(attemptLimit)
-  const isLocked = attemptCount >= maxAttempts
+  const [attemptCount, setAttemptCount] = useState(problem.attemptCount ?? 0)
+  const [attemptLimit, setAttemptLimit] = useState(problem.attemptLimit ?? 3)
+  const isLocked = attemptCount >= attemptLimit
   // status resets on remount so the server's correct flag keeps the answer hidden
   const isSolved = solved || status === 'correct'
   const showSolution = isLocked && !isSolved && hasSolution
-  const useApiValidation = shouldUseApiValidation(assignmentQuestionId)
 
-  // Sync from parent (e.g. after refreshQuestionSolutions) but never decrease count:
-  // a submission response may have already set a higher value before parent state updates.
   useEffect(() => {
-    if (typeof initialAttemptCount === 'number') {
-      setAttemptCount((prev) => Math.max(prev, initialAttemptCount))
-    }
-  }, [initialAttemptCount])
+    if (typeof problem.attemptCount === 'number') setAttemptCount((prev) => Math.max(prev, problem.attemptCount))
+  }, [problem.attemptCount])
   useEffect(() => {
-    if (typeof attemptLimit === 'number') {
-      setMaxAttempts(attemptLimit)
-    }
-  }, [attemptLimit])
+    if (typeof problem.attemptLimit === 'number') setAttemptLimit(problem.attemptLimit)
+  }, [problem.attemptLimit])
 
-  const handleCheck = async () => {
-    if (isChecking || isDisabled() || isLocked) return
+  const show = (nextStatus, text) => {
+    setStatus(nextStatus)
+    setMessage(text)
+  }
+
+  // editing the answer or closing the banner clears the last verdict
+  const dismiss = useCallback(() => show('unanswered', ''), [])
+
+  const gradeWithEngine = async (submission) => {
+    const result = await localCheck({
+      myanswer: answer,
+      myproblemtype: problem.type,
+      myquestion: question,
+      options,
+      getAnswer: () => submission,
+      getIndicatorStatus: () => ({ savestatus: 'unsaved' }),
+      setIndicator: () => {},
+    })
+    return result?.successstatus ? { ...result, message: result.message || result.transmessage } : null
+  }
+
+  const check = async (submission = getAnswer?.(), grade = gradeLocally ?? gradeWithEngine) => {
+    if (isChecking || isIncomplete || isLocked || isAssignmentLocked) return
     setIsChecking(true)
     try {
-      if (useApiValidation) {
-        const submission = await submitApiValidation({
-          assignmentQuestionId,
-          submissionData: getAnswer(),
-        })
-        const { response, validation, successstatus, rawScore, attempt, attemptLimit: nextAttemptLimit } = submission
-        if (typeof nextAttemptLimit === 'number') {
-          setMaxAttempts(nextAttemptLimit)
-        }
-        const nextAttempt = attempt ?? attemptCount + 1
-        setAttemptCount((prev) => attempt ?? prev + 1)
-        onStateChange?.(buildPersistedSubmissionState({
-          answerState: getAnswer(),
-          attemptCount: nextAttempt,
-          status: successstatus,
-          rawScore,
-        }))
+      const remote = shouldUseApiValidation(problem.questionId)
+      const result = remote
+        ? await submitApiValidation({ assignmentQuestionId: problem.questionId, submissionData: submission })
+        : await grade(submission)
+      if (!result) {
+        show('malfunction', 'Error checking answer')
+        return
+      }
+      const score = remote ? result.rawScore : result.score
+      const nextStatus = ['correct', 'partial', 'malfunction'].includes(result.successstatus)
+        ? result.successstatus
+        : score > 0 && score < 100 ? 'partial' : 'incorrect'
+      const rawScore = remote ? score : nextStatus === 'correct' ? 100 : nextStatus === 'partial' ? score : 0
+      const nextAttempt = remote ? (result.attempt ?? attemptCount + 1) : Math.min(attemptCount + 1, attemptLimit)
+      if (remote && typeof result.attemptLimit === 'number') setAttemptLimit(result.attemptLimit)
+      setAttemptCount(nextAttempt)
+      onStateChange?.(buildPersistedSubmissionState({
+        answerState: getState ? getState() : submission,
+        attemptCount: nextAttempt,
+        status: nextStatus,
+        rawScore,
+      }))
+      if (remote) {
         announceAssignmentSubmission({
-          assignmentQuestionId,
-          attempt,
-          attemptLimit: nextAttemptLimit,
-          isCorrect: successstatus === 'correct',
+          assignmentQuestionId: problem.questionId,
+          attempt: result.attempt,
+          attemptLimit: result.attemptLimit,
+          isCorrect: nextStatus === 'correct',
           score: rawScore,
         })
-        if (successstatus === 'correct') {
-          setStatus('correct')
-          setMessage('Correct!')
-          onComplete?.()
-        } else if (successstatus === 'partial') {
-          setStatus('partial')
-          setMessage(validation.message || validation.transmessage || 'Partially correct.')
-        } else {
-          setStatus('incorrect')
-          setMessage(validation.message || validation.transmessage || 'Incorrect.')
-        }
-      } else {
-        const result = await localCheck({
-          myanswer: answer,
-          myproblemtype: problemType,
-          myquestion: question,
-          options,
-          getAnswer,
-          getIndicatorStatus: () => ({ savestatus: 'unsaved' }),
-          setIndicator: () => {},
-        })
-        if (!result || !result.successstatus) {
-          setStatus('malfunction')
-          setMessage('Error checking answer')
-          return
-        }
-        const rawScore = result.successstatus === 'correct'
-          ? 100
-          : result.successstatus === 'partial'
-            ? result.score
-            : 0
-        const nextAttempt = Math.min(attemptCount + 1, maxAttempts)
-        setAttemptCount((prev) => Math.min(prev + 1, maxAttempts))
-        onStateChange?.(buildPersistedSubmissionState({
-          answerState: getAnswer(),
-          attemptCount: nextAttempt,
-          status: result.successstatus,
-          rawScore,
-        }))
-        if (result.successstatus === 'correct') {
-          setStatus('correct')
-          setMessage('Correct!')
-          onComplete?.()
-        } else if (result.successstatus === 'partial') {
-          setStatus('partial')
-          setMessage(result.message || result.transmessage || 'Partially correct.')
-        } else {
-          setStatus('incorrect')
-          setMessage(result.message || result.transmessage || 'Incorrect.')
-        }
       }
+      const text = remote ? (result.validation?.message || result.validation?.transmessage) : result.message
+      show(nextStatus, nextStatus === 'correct' ? DEFAULT_MESSAGES.correct : formatMessage(text || DEFAULT_MESSAGES[nextStatus] || DEFAULT_MESSAGES.incorrect, nextStatus))
+      if (nextStatus === 'correct') onSolved?.()
+      return nextStatus
     } catch (err) {
-      const errText = String(err || '')
-      if (errText.includes('Attempt limit exceeded')) {
-        setAttemptCount((prev) => Math.max(prev, maxAttempts))
-        setStatus('incorrect')
-        setMessage('Attempt limit reached.')
+      if (String(err || '').includes('Attempt limit exceeded')) {
+        setAttemptCount((prev) => Math.max(prev, attemptLimit))
+        show('incorrect', 'Attempt limit reached.')
       } else {
-        setStatus('malfunction')
-        setMessage('Error checking answer')
+        show('malfunction', 'Error submitting answer')
       }
     } finally {
       setIsChecking(false)
     }
   }
 
-  const handleStartOver = () => {
+  // reset may return the state to save, otherwise the answer is cleared
+  const startOver = () => {
     if (isLocked) return
-    resetInput()
-    setStatus('unanswered')
-    setMessage('')
-    onStateChange?.({ ans: undefined })
+    const cleared = reset?.()
+    show('unanswered', '')
+    onStateChange?.(cleared ?? { ans: undefined })
   }
 
-  const getStatusColor = () => {
-    switch (status) {
-      case 'correct': return 'success'
-      case 'incorrect': return 'error'
-      case 'malfunction': return 'warning'
-      case 'checking': return 'info'
-      default: return 'info'
-    }
+  return {
+    status,
+    message,
+    isChecking,
+    check,
+    startOver,
+    dismiss,
+    attemptCount,
+    attemptLimit,
+    isLocked,
+    isSolved,
+    isIncomplete,
+    showSolution,
+    report: show,
   }
-
-  return { status, message, isChecking, handleCheck, handleStartOver, getStatusColor, setStatus, setMessage, attemptCount, maxAttempts, isLocked, isSolved, showSolution }
 }

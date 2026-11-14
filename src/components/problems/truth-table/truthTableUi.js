@@ -1,10 +1,3 @@
-/* 
-Shared truth table helpers for truthtable and truthtableeditor
-  creates state and submission payloads
-  tokenizes headers and supports grid density 
-*/  
-
-import { shouldUseApiValidation, submitApiValidation } from '../../../utils/submissionRuntime.js'
 import { computeTruthTableAnswer } from '@logic-app/logic-engine/truthTableAnswer.js'
 import { checkers } from '@logic-app/logic-engine/checkers.js'
 import {
@@ -398,50 +391,13 @@ export function buildDisplaySolutionTables(solution, fallbackTables = [], defaul
   return hasCompatibleShape ? candidateTablesWithSplitSupport : normalizedFallbackTables
 }
 
-/*
-submits table data to the api or the shared checker for local practice
-returns the same status and component percentage in either mode
-question and options supply the semantic answer and grading policy
-parser and api failures pass to the caller
-*/
-export async function submitTruthTableAnswer({
-  assignmentQuestionId,
-  submissionData,
-  question,
-  options = {},
-}) {
-  if (shouldUseApiValidation(assignmentQuestionId)) {
-    const { response, validation, successstatus, rawScore } = await submitApiValidation({
-      assignmentQuestionId,
-      submissionData,
-    })
-    const success = successstatus === 'correct'
-    const score = rawScore
-    return {
-      mode: 'remote',
-      response,
-      score,
-      isCorrect: success,
-      nextStatus: success ? 'correct' : score != null && score > 0 && score < 100 ? 'partial' : 'incorrect',
-      message: success
-        ? 'Correct!'
-        : validation.message || validation.transmessage || (score != null && score > 0 && score < 100 ? 'Partially correct.' : 'Incorrect.'),
-    }
-  }
-
+// grades a table in the browser for practice, the checker hook sends assignments to the api
+export async function gradeTruthTableLocally({ submissionData, question, options = {} }) {
   const kind = question.truthTable?.kind || question.truth_table?.kind || 'formula'
   const answer = computeTruthTableAnswer(question, options)
   const partialCredit = Boolean(options.partialcredit ?? options.partialCredit ?? options.partial_credit)
   const result = await checkers[`${kind}-truth-table`](question, answer, submissionData, partialCredit, true, options)
-  const score = result.score
-  return {
-    mode: 'local',
-    response: null,
-    score,
-    isCorrect: result.successstatus === 'correct',
-    nextStatus: result.successstatus,
-    message: result.successstatus === 'correct' ? 'Correct!' : result.successstatus === 'partial' ? 'Partially correct.' : 'Incorrect.',
-  }
+  return { successstatus: result.successstatus, score: result.score }
 }
 
 export function getDisplayedColumnCount(tables = [], combined) {
