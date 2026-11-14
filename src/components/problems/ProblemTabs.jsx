@@ -371,8 +371,6 @@ export default function ProblemTabs({
                       <InstructorQuestionEditor
                         ref={createEditorRef}
                         proof={createProof}
-                        isInstructorView
-                        trigger="none"
                         mode="create"
                         assignmentId={assignmentId}
                         orderIndex={nextOrderIndex}

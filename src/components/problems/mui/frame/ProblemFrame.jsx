@@ -90,7 +90,7 @@ export default function ProblemFrame({
       )}
       {actionNode !== undefined ? actionNode : checker && <ProblemSetButtons checker={checker} />}
       {canEdit && (
-        <InstructorQuestionEditor ref={editorRef} proof={problem} isInstructorView onSaved={onQuestionSaved} trigger="none" logicSystem={problem.logicSystem} />
+        <InstructorQuestionEditor ref={editorRef} proof={problem} onSaved={onQuestionSaved} logicSystem={problem.logicSystem} />
       )}
     </Stack>
   )
