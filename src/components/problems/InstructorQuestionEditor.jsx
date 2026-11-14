@@ -23,7 +23,7 @@ import {
   parseAssumptionScopes,
 } from '@logic-app/logic-engine/proofArgumentExtractionScopes.js'
 import { findEmptyProofLine } from '@logic-app/logic-engine/proofArgumentExtractionJustifications.js'
-import { getInstructorProblemTypeLabel, isInstructorProblemType } from '../../lib/instructorProblemTypes.js'
+import { isKnownProblemType, problemTypeLabel } from '../../lib/problemTypes.js'
 import { getSingleSelectAnswerIndex } from '@logic-app/logic-engine/multiple-choice-utils.js'
 import { findQuestionWithoutAnswer } from './instructor-question-editor/choiceAnswers.js'
 import { deepMerge } from './instructor-question-editor/snapshotUtils.js'
@@ -62,7 +62,7 @@ function InstructorQuestionEditorInner({
 
   const questionId = proof?.questionId
   const questionAssignmentId = assignmentId ?? proof?.assignmentId
-  const supported = proof?.type && isInstructorProblemType(proof.type)
+  const supported = proof?.type && isKnownProblemType(proof.type)
   const isCreate = mode === 'create'
   const canDelete = !isCreate && questionId != null && questionAssignmentId != null
   const activeLogicSystem = proof?.type === 'derivation-hurley'
@@ -443,7 +443,7 @@ function InstructorQuestionEditorInner({
       <Dialog open={open} onClose={() => setOpen(false)} maxWidth="sm" fullWidth>
         <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
           {isCreate ? 'Create question' : 'Edit question'}
-          <Chip label={getInstructorProblemTypeLabel(proof.type)} size="small" variant="outlined" />
+          <Chip label={problemTypeLabel(proof.type)} size="small" variant="outlined" />
         </DialogTitle>
         <DialogContent>
           <Stack spacing={2} sx={{ mt: 0.5 }}>

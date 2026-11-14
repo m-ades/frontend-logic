@@ -4,7 +4,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { Box } from '@mui/material'
 import LoadingSpinner from '../components/ui/LoadingSpinner.jsx'
 import WorksheetLayout from '../components/layout/WorksheetLayout.jsx'
-import WorksheetTabs from '../components/problems/WorksheetTabs.jsx'
+import ProblemTabs from '../components/problems/ProblemTabs.jsx'
 import { useScoring } from '../hooks/usescoring.js'
 import { useProofState } from '../hooks/useproofstate.js'
 import { useWorksheetMetrics } from '../hooks/useWorksheetMetrics.js'
@@ -104,7 +104,7 @@ function SandboxWorksheetContent() {
       isLocked={currentWorksheet.isLocked ?? currentWorksheet.is_locked ?? false}
       showPolicyInfo
     >
-      <WorksheetTabs
+      <ProblemTabs
         worksheet={currentWorksheet}
         currentProofIndex={currentProofIndex}
         onProofIndexChange={setCurrentProofIndex}
@@ -1001,7 +1001,7 @@ function RealWorksheetContent() {
           isLocked={currentWorksheet.isLocked ?? false}
           showPolicyInfo={false}
         >
-          <WorksheetTabs
+          <ProblemTabs
             key={`worksheet-${currentWorksheet?.id ?? worksheetIdNum}`}
             worksheet={currentWorksheet}
             currentProofIndex={currentProofIndex}

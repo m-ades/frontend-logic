@@ -1,6 +1,6 @@
 import { formatNumber } from "../../utils/numberUtils.js";
 import * as React from 'react'
-import { Box, Stack, Tabs, Tab, useTheme, useMediaQuery, Chip, Button, Menu, MenuItem } from '@mui/material'
+import { Box, Stack, Tabs, Tab, useTheme, useMediaQuery, Button, Menu, MenuItem } from '@mui/material'
 import CheckCircleIcon from '@mui/icons-material/CheckCircle'
 import CancelIcon from '@mui/icons-material/Cancel'
 import WarningAmberIcon from '@mui/icons-material/WarningAmber'
@@ -12,13 +12,14 @@ import TruthTableEditor from './truth-table/TruthTableEditor.jsx'
 import { ProblemNavigationContext } from './ProblemNavigationContext.jsx'
 import { allowPartialForProof, displayScoreForProof } from '../../utils/problemHelpers.js'
 import InstructorQuestionEditor from './InstructorQuestionEditor.jsx'
-import { getDerivationProblemType, isDerivationProblemType } from '../../lib/logicSystems.js'
-import { instructorProblemTypes } from '../../lib/instructorProblemTypes.js'
+import { isDerivationProblemType } from '../../lib/logicSystems.js'
+import { PROBLEM_TYPES, blankProblem, problemSectionLabel } from '../../lib/problemTypes.js'
+import { updateRulebookForProblem, useLayoutDispatch } from '../../context/LayoutContext.jsx'
 import QuestionAttemptOverrideDialog from '../ui/assignments/QuestionAttemptOverrideDialog.jsx'
 import useIsPhone from '../../hooks/useIsPhone.js'
 
 function TabPanel(props) {
-  const { children, value, index, direction, isMobile, ...other } = props;
+  const { children, value, index, ...other } = props;
   const isActive = value === index;
 
   return (
@@ -67,34 +68,10 @@ function a11yProps(index) {
   };
 }
 
-const problemTypeLabels = {
-  'multiple-choice': 'Multiple choice',
-  'symbolic-translation': 'Translation',
-  'combo-translation-truth-table': 'Translation and truth tables',
-  'combo-translation-derivation': 'Translation and derivations',
-  'truth-table': 'Truth tables',
-  'partial-truth-table': 'Partial truth tables',
-  'indirect-truth-table': 'Indirect truth tables',
-  'nonclassical-truth-table': 'Nonclassical truth tables',
-  'single-row-truth-table': 'Single-row truth tables',
-  'derivation': 'Derivations',
-  'derivation-calgary': 'Derivations',
-  'derivation-hurley': 'Derivations',
-  'evaluate-truth': 'Evaluate truth',
-}
-
-function problemTypeLabel(type) {
-  const normalizedType = type || 'derivation'
-  if (problemTypeLabels[normalizedType]) return problemTypeLabels[normalizedType]
-  return normalizedType
-    .replace(/-/g, ' ')
-    .replace(/\b\w/g, (character) => character.toUpperCase())
-}
-
-function ProofTabs({
-  proofs,
-  currentProofIndex, 
-  onProofIndexChange, 
+export default function ProblemTabs({
+  worksheet,
+  currentProofIndex,
+  onProofIndexChange,
   completedProofs,
   questionScores = {},
   onProofComplete,
@@ -105,23 +82,33 @@ function ProofTabs({
   gradeLabel,
   policySummary = [],
   isOverdue,
-  isAssignmentLocked = true,
   isInstructorView = false,
   canGrantAttempts = isInstructorView,
+  canSubmitWhileLocked = false,
   onQuestionSaved,
   onQuestionCreated,
-  assignmentId,
   logicSystem,
-  groupQuestionsByType = false,
 }) {
+  const proofs = worksheet.proofs
+  const assignmentId = worksheet.id
+  const isAssignmentLocked = !canSubmitWhileLocked && (worksheet.isLocked ?? false)
+  const groupQuestionsByType = worksheet.groupQuestionsByType ?? false
+  const layoutDispatch = useLayoutDispatch()
+  const activeProblemType = proofs[currentProofIndex]?.type ?? null
+
+  React.useEffect(() => {
+    updateRulebookForProblem(layoutDispatch, activeProblemType)
+  }, [activeProblemType, layoutDispatch])
+
+  React.useEffect(() => () => {
+    updateRulebookForProblem(layoutDispatch, null)
+  }, [layoutDispatch])
+
   const theme = useTheme()
   const isMobile = useMediaQuery(theme.breakpoints.down('md'))
   const isPhone = useIsPhone() // fullscreen layout only on phones
   const desktopStickyTop = 0
   const desktopSidebarMaxHeight = `min(calc(100dvh - ${theme.spacing(8)}), 650px)`
-  const proofRefs = React.useRef({})
-  const [direction, setDirection] = React.useState('forward')
-  const prevIndexRef = React.useRef(currentProofIndex)
   // lift fullscreen so Next keeps fullscreen and shows next question in fullscreen
   const [fullScreenOpen, setFullScreenOpen] = React.useState(false)
   const [fullScreenFocusTarget, setFullScreenFocusTarget] = React.useState(null)
@@ -143,104 +130,6 @@ function ProofTabs({
     return maxIndex >= 0 ? maxIndex + 1 : proofs.length
   }, [proofs])
 
-  const buildEmptyProof = React.useCallback((type) => {
-    const base = {
-      type,
-      description: '',
-      attemptLimit: 3,
-      questionSnapshot: {},
-    }
-    if (type === 'multiple-choice') {
-      return {
-        ...base,
-        multipleChoice: { prompt: '', choices: ['', ''] },
-        answer: 0,
-      }
-    }
-    if (type === 'truth-table') {
-      return {
-        ...base,
-        truthTable: { kind: 'formula', statement: '', options: {} },
-      }
-    }
-    if (type === 'indirect-truth-table') {
-      return {
-        ...base,
-        indirectTruthTable: {
-          prompt: '',
-          argument: { premises: [], conclusion: '' },
-          questions: [{ prompt: '', choices: [''], answerIndex: 0 }],
-        },
-      }
-    }
-    if (type === 'nonclassical-truth-table') {
-      return {
-        ...base,
-        nonclassicalTruthTable: {
-          prompt: '',
-          argument: { premises: [], conclusion: '' },
-          questions: [{ prompt: '', choices: [''], answerIndex: 0 }],
-          truthValueToggle: ['T', 'F', 'N'],
-        },
-      }
-    }
-    if (isDerivationProblemType(type)) {
-      return {
-        ...base,
-        premises: [],
-        conclusion: '',
-      }
-    }
-    if (type === 'evaluate-truth') {
-      return {
-        ...base,
-        evaluateTruth: '',
-        answer: false,
-      }
-    }
-    if (type === 'symbolic-translation') {
-      return {
-        ...base,
-        translation: { prompt: '', symbolizationKey: [] },
-        answer: '',
-      }
-    }
-    if (type === 'single-row-truth-table') {
-      return {
-        ...base,
-        singleRowTruthTable: { statement: '', interpretation: {}, prompt: '' },
-      }
-    }
-    if (type === 'partial-truth-table') {
-      return {
-        ...base,
-        partialTruthTable: { statement: '', row: [] },
-      }
-    }
-    if (type === 'combo-translation-truth-table') {
-      return {
-        ...base,
-        comboTranslationTruthTable: { prompt: '' },
-        answer: '',
-      }
-    }
-    if (type === 'combo-translation-derivation') {
-      return {
-        ...base,
-        comboTranslationDerivation: { prompt: '' },
-        answer: '',
-      }
-    }
-    if (type === 'proof-argument-extraction') {
-      return {
-        ...base,
-        premises: [],
-        lines: [''],
-      }
-    }
-    return base
-  }, [])
-
   const handleCreateMenuOpen = (event) => {
     setCreateAnchorEl(event.currentTarget)
   }
@@ -250,7 +139,7 @@ function ProofTabs({
   }
 
   const handleCreateStart = (type) => {
-    setCreateProof(buildEmptyProof(type))
+    setCreateProof(blankProblem(type))
     pendingCreateOpenRef.current = true
     setCreateAnchorEl(null)
   }
@@ -261,44 +150,10 @@ function ProofTabs({
     createEditorRef.current?.open?.()
   }, [createProof])
   
-  const handleTabChange = (e, newValue) => {
-    const currentProof = proofs[currentProofIndex]
-    if (currentProof) {
-      const proofEditorRef = proofRefs.current[currentProof.id]
-      if (proofEditorRef) {
-        const derivationProblemType = currentProof.type === 'derivation-hurley'
-          ? 'derivation-hurley'
-          : getDerivationProblemType(currentProof.logicSystem)
-        const derivEl = proofEditorRef.querySelector(derivationProblemType)
-        if (derivEl?.getState && !derivEl._isRestoring) {
-          try {
-            handleProofStateChange(currentProof.id, derivEl.getState(), {
-              assignmentQuestionId: currentProof.questionId
-            })
-          } catch (err) {
-            // ignore
-          }
-        }
-      }
-    }
-    
-    // determine animation direction
-    const prevIndex = prevIndexRef.current
-    if (newValue > prevIndex) {
-      setDirection('forward')
-    } else if (newValue < prevIndex) {
-      setDirection('backward')
-    }
-    prevIndexRef.current = newValue
-    
-    onProofIndexChange(newValue)
-  }
-  
-  React.useEffect(() => {
-    prevIndexRef.current = currentProofIndex
-  }, [currentProofIndex])
-  
+  const handleTabChange = (e, newValue) => onProofIndexChange(newValue)
+
   return (
+    <Box sx={{ width: '100%', mt: 0 }}>
     <Box sx={{ flexGrow: 1, display: 'flex', flexDirection: { xs: 'column', md: 'row' }, mt: 0, minWidth: 0, maxWidth: '100%' }}>
       <Box sx={{ 
         display: 'flex', 
@@ -354,12 +209,33 @@ function ProofTabs({
           }}
         >
           {proofs.map((proof, idx) => {
-            const totalQuestions = proofs.length
-            const pointsPerQuestion = totalQuestions > 0 ? 100 / totalQuestions : 0
+            const pointsPerQuestion = proofs.length > 0 ? 100 / proofs.length : 0
             const maxLabel = formatNumber(pointsPerQuestion)
-            const sectionLabel = problemTypeLabel(proof.type)
+            const sectionLabel = problemSectionLabel(proof.type)
             const startsSection = groupQuestionsByType
-              && (idx === 0 || problemTypeLabel(proofs[idx - 1]?.type) !== sectionLabel)
+              && (idx === 0 || problemSectionLabel(proofs[idx - 1]?.type) !== sectionLabel)
+            const isCorrect = completedProofs.has(proof.id)
+            const isLockedOut = !isCorrect
+              && Number.isFinite(proof.attemptLimit)
+              && Number.isFinite(proof.attemptCount)
+              && proof.attemptCount >= proof.attemptLimit
+            const rawScore = questionScores[proof.questionId]
+            const hasScore = rawScore != null && Number.isFinite(Number(rawScore))
+            const score = displayScoreForProof(proof, rawScore)
+            const scoreLabel = hasScore
+              ? { text: `${formatNumber((Number(score) / 100) * pointsPerQuestion)}/${maxLabel}`, color: score >= 100 ? theme.palette.success.main : score > 0 ? theme.palette.text.secondary : theme.palette.error.main }
+              : isCorrect
+                ? { text: `${maxLabel}/${maxLabel}`, color: theme.palette.success.main }
+                : isLockedOut
+                  ? { text: `0/${maxLabel}`, color: theme.palette.error.main }
+                  : null
+            const statusIcon = isCorrect || (hasScore && score >= 100)
+              ? <CheckCircleIcon sx={{ fontSize: 18, color: 'success.main' }} aria-label="Correct" />
+              : (hasScore && score === 0) || (isLockedOut && !hasScore)
+                ? <CancelIcon sx={{ fontSize: 18, color: 'error.main' }} aria-label="Incorrect" />
+                : allowPartialForProof(proof, rawScore) && hasScore && score > 0 && score < 100
+                  ? <WarningAmberIcon sx={{ fontSize: 18, color: 'warning.main' }} aria-label="Partial credit" />
+                  : null
             return (
             <Tab
               key={proof.id}
@@ -397,67 +273,13 @@ function ProofTabs({
                   )}
                   <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
                     <span>Problem {idx + 1}</span>
-                    {(() => {
-                      const isCorrect = completedProofs.has(proof.id)
-                      const isLockedOut = !isCorrect
-                        && Number.isFinite(proof.attemptLimit)
-                        && Number.isFinite(proof.attemptCount)
-                        && proof.attemptCount >= proof.attemptLimit
-                      const rawScore = questionScores[proof.questionId]
-                      const hasScore = rawScore != null && Number.isFinite(Number(rawScore))
-                      const allowPartial = allowPartialForProof(proof, rawScore)
-                      const score = displayScoreForProof(proof, rawScore)
-                      const isCorrectStatus = isCorrect || (hasScore && score >= 100)
-                      const isIncorrectStatus = (hasScore && score === 0) || (isLockedOut && !hasScore)
-                      const isPartialStatus = allowPartial && hasScore && score > 0 && score < 100
-                      if (isCorrectStatus) {
-                        return <CheckCircleIcon sx={{ fontSize: 18, color: 'success.main' }} aria-label="Correct" />
-                      }
-                      if (isIncorrectStatus) {
-                        return <CancelIcon sx={{ fontSize: 18, color: 'error.main' }} aria-label="Incorrect" />
-                      }
-                      if (isPartialStatus) {
-                        return <WarningAmberIcon sx={{ fontSize: 18, color: 'warning.main' }} aria-label="Partial credit" />
-                      }
-                      return null
-                    })()}
+                    {statusIcon}
                   </Box>
-                  {(() => {
-                    const isCorrect = completedProofs.has(proof.id)
-                    const isLockedOut = !isCorrect
-                      && Number.isFinite(proof.attemptLimit)
-                      && Number.isFinite(proof.attemptCount)
-                      && proof.attemptCount >= proof.attemptLimit
-                    const rawScore = questionScores[proof.questionId]
-                    const hasScore = rawScore != null && Number.isFinite(Number(rawScore))
-                    const allowPartial = allowPartialForProof(proof, rawScore)
-                    const score = displayScoreForProof(proof, rawScore)
-                    if (hasScore) {
-                      const earned = (Number(score) / 100) * pointsPerQuestion
-                      const earnedLabel = formatNumber(earned)
-                      const color = score >= 100 ? theme.palette.success.main : score > 0 ? theme.palette.text.secondary : theme.palette.error.main
-                      return (
-                        <span style={{ fontSize: '0.875rem', fontWeight: 500, color }}>
-                          {earnedLabel}/{maxLabel}
-                        </span>
-                      )
-                    }
-                    if (isCorrect) {
-                      return (
-                        <span style={{ fontSize: '0.875rem', fontWeight: 500, color: theme.palette.success.main }}>
-                          {maxLabel}/{maxLabel}
-                        </span>
-                      )
-                    }
-                    if (isLockedOut) {
-                      return (
-                        <span style={{ fontSize: '0.875rem', fontWeight: 500, color: theme.palette.error.main }}>
-                          0/{maxLabel}
-                        </span>
-                      )
-                    }
-                    return null
-                  })()}
+                  {scoreLabel && (
+                    <span style={{ fontSize: '0.875rem', fontWeight: 500, color: scoreLabel.color }}>
+                      {scoreLabel.text}
+                    </span>
+                  )}
                 </Box>
               }
               {...a11yProps(idx)}
@@ -536,7 +358,7 @@ function ProofTabs({
                       onClose={handleCreateMenuClose}
                       anchorOrigin={{ vertical: 'bottom', horizontal: 'left' }}
                     >
-                      {instructorProblemTypes.map(({ type, label }) => (
+                      {PROBLEM_TYPES.map(({ type, label }) => (
                         <MenuItem key={type} onClick={() => handleCreateStart(type)}>{label}</MenuItem>
                       ))}
                     </Menu>
@@ -632,12 +454,7 @@ function ProofTabs({
                 onNext: handleNext,
               }}
             >
-              <TabPanel
-                value={currentProofIndex}
-                index={idx}
-                direction={direction}
-                isMobile={isMobile}
-              >
+              <TabPanel value={currentProofIndex} index={idx}>
                 <Stack spacing={3} sx={{ minWidth: 0 }}>
                   {canGrantAttempts && isMobile && (
                     <Box sx={{ display: 'flex', justifyContent: 'flex-end' }}>
@@ -652,7 +469,6 @@ function ProofTabs({
                     </Box>
                   )}
                   <Box sx={{ minWidth: 0 }}>
-                    <div ref={el => { if (el) proofRefs.current[proof.id] = el }}>
                       <ErrorBoundary scoped message="This problem failed to load. Other problems still work.">
                       {(() => {
                         const savedState = getSavedProofState(proof.id)
@@ -739,7 +555,6 @@ function ProofTabs({
                         )
                       })()}
                       </ErrorBoundary>
-                    </div>
                   </Box>
                 </Stack>
               </TabPanel>
@@ -756,7 +571,6 @@ function ProofTabs({
         />
       )}
     </Box>
+    </Box>
   )
 }
-
-export default ProofTabs

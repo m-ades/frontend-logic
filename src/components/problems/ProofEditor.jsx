@@ -12,7 +12,7 @@ export default function ProofEditor({
   savedState,
   onStateChange,
   isAssignmentLocked = true,
-  // optional: when provided (e.g. from ProofTabs), fullscreen state is controlled so Next keeps fullscreen
+  // optional: when provided (e.g. from ProblemTabs), fullscreen state is controlled so Next keeps fullscreen
   fullScreenOpen: fullScreenOpenProp,
   fullScreenFocusTarget: fullScreenFocusTargetProp,
   onOpenFullScreen: onOpenFullScreenProp,

@@ -9,7 +9,7 @@ import {
   Typography,
 } from '@mui/material'
 import LoadingSpinner from '@/components/ui/LoadingSpinner.jsx'
-import WorksheetTabs from '@/components/problems/WorksheetTabs.jsx'
+import ProblemTabs from '@/components/problems/ProblemTabs.jsx'
 import { useProofState } from '@/hooks/useproofstate.js'
 import { useScoring } from '@/hooks/usescoring.js'
 import { useWorksheetMetrics } from '@/hooks/useWorksheetMetrics.js'
@@ -311,7 +311,7 @@ export default function EmbeddedPracticePane({
           <Alert severity="warning">Practice set not found.</Alert>
         )}
         {currentWorksheet && (
-          <WorksheetTabs
+          <ProblemTabs
             worksheet={currentWorksheet}
             currentProofIndex={currentProofIndex}
             onProofIndexChange={setCurrentProofIndex}
