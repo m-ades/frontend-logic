@@ -65,27 +65,29 @@ function a11yProps(index) {
   };
 }
 
+// sheet comes from the live or sandbox worksheet hook and progress from its progress hook
 export default function ProblemTabs({
-  worksheet,
-  currentProofIndex,
-  onProofIndexChange,
-  completedProofs,
-  questionScores = {},
-  onProofComplete,
-  getSavedProofState,
-  handleProofStateChange,
-  total,
-  completionPercent,
-  gradeLabel,
+  sheet,
+  progress,
   policySummary = [],
-  isOverdue,
   isInstructorView = false,
   canGrantAttempts = isInstructorView,
   canSubmitWhileLocked = false,
-  onQuestionSaved,
-  onQuestionCreated,
   logicSystem,
 }) {
+  const {
+    worksheet,
+    currentProofIndex,
+    setCurrentProofIndex: onProofIndexChange,
+    completedProofs,
+    questionScores = {},
+    onProofComplete,
+    getSavedProofState,
+    handleProofStateChange,
+    onQuestionSaved,
+    onQuestionCreated,
+  } = sheet
+  const { total, completionPercent, gradeLabel, isOverdue } = progress
   const proofs = worksheet.proofs
   const assignmentId = worksheet.id
   const isAssignmentLocked = !canSubmitWhileLocked && (worksheet.isLocked ?? false)

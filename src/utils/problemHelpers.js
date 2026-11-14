@@ -1,3 +1,4 @@
+import { formatNumber, roundNumber } from './numberUtils.js'
 // problem/grade display and submission response
 
 const PARTIAL_CREDIT_TYPES = [
@@ -31,4 +32,23 @@ export function displayScoreForProof(proof, rawScore) {
   if (!hasScore) return rawScore
   if (allowPartialForProof(proof, rawScore)) return Number(rawScore)
   return rawScore >= 100 ? 100 : 0
+}
+
+// grade from each question's best score like the server, completion from solved questions
+export function worksheetProgress(worksheet, completedProofs, questionScores) {
+  const proofs = worksheet?.proofs ?? []
+  const total = proofs.length
+  const solved = proofs.filter((proof) => completedProofs.has(proof.id)).length
+  const earned = proofs.reduce((sum, proof) => {
+    const display = displayScoreForProof(proof, questionScores[proof.questionId])
+    return sum + (display != null && Number.isFinite(Number(display)) ? Number(display) : 0)
+  }, 0)
+  const dueAt = worksheet?.due_at ?? worksheet?.dueAt ?? worksheet?.due_date
+  const dueDate = dueAt ? new Date(dueAt) : null
+  return {
+    total,
+    completionPercent: total > 0 ? roundNumber((solved / total) * 100) : 0,
+    gradeLabel: total > 0 ? `${formatNumber((earned / (total * 100)) * 100)}%` : '—',
+    isOverdue: dueDate && !Number.isNaN(dueDate.getTime()) ? dueDate < new Date() : false,
+  }
 }

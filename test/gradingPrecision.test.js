@@ -10,7 +10,7 @@ import {
   getGradeColorVariant,
   isPassingGrade,
 } from '../src/utils/gradingUtils.js';
-import { useWorksheetMetrics } from '../src/hooks/useWorksheetMetrics.js';
+import { worksheetProgress } from '../src/utils/problemHelpers.js';
 
 test('numbers use one decimal precision without trailing zeros', () => {
   for (const [input, expected] of [[89.34, 89.3], [89.36, 89.4], [89.95, 90], [100 / 3, 33.3], [0, 0], ['89.9', 89.9]]) {
@@ -68,7 +68,8 @@ test('averages and filters keep full precision while worksheet labels round', ()
   const student = { username: 'student', grades: { a: 89.9995 } };
   assert.deepEqual(filterStudents([student], '', 'a', 'a'), []);
   assert.deepEqual(filterStudents([student], '', 'all', 'a'), []);
-  const metrics = useWorksheetMetrics({ score: 1, total: 3, calculatedGradePercent: 89.3464 });
-  assert.equal(metrics.completionPercent, 33.3);
-  assert.equal(metrics.gradeLabel, '89.3%');
+  const proofs = [1, 2, 3].map((id) => ({ id, questionId: id, partialCredit: true }));
+  const progress = worksheetProgress({ proofs }, new Set([1]), { 1: 100, 2: 100, 3: 68.0392 });
+  assert.equal(progress.completionPercent, 33.3);
+  assert.equal(progress.gradeLabel, '89.3%');
 });
