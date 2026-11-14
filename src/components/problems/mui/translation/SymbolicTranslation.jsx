@@ -101,7 +101,13 @@ export default function SymbolicTranslation({ proof, savedState, onStateChange }
   )
   const formulaInputRef = useRef(null)
   const hasHydratedRef = useRef(false)
-  const draft = useDraftSave(onStateChange, 200)
+  const lastSavedRef = useRef(null)
+  // a blur after submitting must not overwrite the saved submission with the same answer
+  const draft = useDraftSave((state) => {
+    if (Object.keys(state).length === 1 && state.ans === lastSavedRef.current) return
+    lastSavedRef.current = state.ans
+    onStateChange?.(state)
+  }, 200)
   const rawPrompt = problem?.prompt || problem?.question_snapshot?.prompt || ''
   const explicitSentence = problem?.sentence || problem?.question_snapshot?.sentence || ''
   const { prompt, sentence } = useMemo(
@@ -171,6 +177,7 @@ export default function SymbolicTranslation({ proof, savedState, onStateChange }
       hasHydratedRef.current = true
       const tidied = normalizeAnswer(savedState.ans)
       setInputValue(displayAnswer(tidied))
+      lastSavedRef.current = tidied
     }
   }, [displayAnswer, normalizeAnswer, savedState?.ans])
 
