@@ -236,7 +236,7 @@ export default function ComboTranslationDerivation({
     updateState({ argumentLine: '', derivationState: null })
   }
 
-  const { status, message, isChecking, handleCheck, handleStartOver, setMessage, attemptCount, maxAttempts, isLocked } =
+  const { status, message, isChecking, handleCheck, handleStartOver, setMessage, attemptCount, maxAttempts, isLocked, showSolution } =
     useProblemChecker({
       answer,
       problemType: 'combo-translation-derivation',
@@ -254,8 +254,9 @@ export default function ComboTranslationDerivation({
       assignmentQuestionId,
       attemptLimit,
       initialAttemptCount: savedState?.attemptCount ?? 0,
+      solved: savedState?.solved,
+      hasSolution: Boolean(answerArgumentLine),
     })
-  const showSolution = isLocked && status !== 'correct' && Boolean(answerArgumentLine)
 
   const handleArgumentChange = (value) => {
     setArgumentLine(value)

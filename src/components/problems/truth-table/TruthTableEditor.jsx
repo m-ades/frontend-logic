@@ -539,7 +539,7 @@ function TruthTableEditorContent({
   const effectiveAttemptCount = embedded && parentAttemptCount != null ? parentAttemptCount : attemptCount
   const effectiveAttemptLimit = embedded && parentAttemptLimit != null ? parentAttemptLimit : attemptLimit
   const showSolution =
-    effectiveAttemptCount >= effectiveAttemptLimit && effectiveStatus !== 'correct' && displaySolutionTables.length > 0
+    effectiveAttemptCount >= effectiveAttemptLimit && effectiveStatus !== 'correct' && !savedState?.solved && displaySolutionTables.length > 0
 
   const promptContent = (proof.description || truthTable.prompt)
     ? (

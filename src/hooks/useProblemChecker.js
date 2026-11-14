@@ -19,6 +19,8 @@ export function useProblemChecker({
   assignmentQuestionId,
   attemptLimit = 10,
   initialAttemptCount = 0,
+  solved = false,
+  hasSolution = true,
 }) {
   const [status, setStatus] = useState('unanswered')
   const [message, setMessage] = useState('')
@@ -26,6 +28,9 @@ export function useProblemChecker({
   const [attemptCount, setAttemptCount] = useState(initialAttemptCount)
   const [maxAttempts, setMaxAttempts] = useState(attemptLimit)
   const isLocked = attemptCount >= maxAttempts
+  // status resets on remount so the server's correct flag keeps the answer hidden
+  const isSolved = solved || status === 'correct'
+  const showSolution = isLocked && !isSolved && hasSolution
   const useApiValidation = shouldUseApiValidation(assignmentQuestionId)
 
   // Sync from parent (e.g. after refreshQuestionSolutions) but never decrease count:
@@ -153,5 +158,5 @@ export function useProblemChecker({
     }
   }
 
-  return { status, message, isChecking, handleCheck, handleStartOver, getStatusColor, setStatus, setMessage, attemptCount, maxAttempts, isLocked }
+  return { status, message, isChecking, handleCheck, handleStartOver, getStatusColor, setStatus, setMessage, attemptCount, maxAttempts, isLocked, isSolved, showSolution }
 }

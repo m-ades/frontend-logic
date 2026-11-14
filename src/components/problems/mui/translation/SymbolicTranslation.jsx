@@ -179,7 +179,7 @@ export default function SymbolicTranslation({
     scheduleStateSave(displayed)
   }, [displayAnswer, readOnly, scheduleStateSave])
   
-  const { status, message, isChecking, handleCheck, handleStartOver, setMessage, attemptCount, maxAttempts, isLocked } = useProblemChecker({
+  const { status, message, isChecking, handleCheck, handleStartOver, setMessage, attemptCount, maxAttempts, isLocked, showSolution } = useProblemChecker({
     answer,
     problemType: 'symbolic-translation',
     question: problem,
@@ -200,8 +200,8 @@ export default function SymbolicTranslation({
     assignmentQuestionId,
     attemptLimit,
     initialAttemptCount: savedState?.attemptCount ?? 0,
+    solved: savedState?.solved,
   })
-  const showSolution = isLocked && status !== 'correct'
 
   useEffect(() => {
     if (hasHydratedRef.current) return

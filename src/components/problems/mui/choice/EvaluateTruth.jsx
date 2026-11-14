@@ -34,7 +34,7 @@ export default function EvaluateTruth({
     ? `evaluate-truth-${assignmentQuestionId}`
     : `evaluate-truth-${baseId}`
   
-  const { status, message, isChecking, handleCheck, handleStartOver, setStatus, setMessage, attemptCount, maxAttempts, isLocked } = useProblemChecker({
+  const { status, message, isChecking, handleCheck, handleStartOver, setStatus, setMessage, attemptCount, maxAttempts, isLocked, showSolution } = useProblemChecker({
     answer,
     problemType: 'evaluate-truth',
     question: problem,
@@ -46,8 +46,9 @@ export default function EvaluateTruth({
     assignmentQuestionId,
     attemptLimit,
     initialAttemptCount: savedState?.attemptCount ?? 0,
+    solved: savedState?.solved,
+    hasSolution: typeof answer === 'boolean',
   })
-  const showSolution = isLocked && status !== 'correct' && typeof answer === 'boolean'
 
   useEffect(() => {
     if (savedState?.ans === undefined) {

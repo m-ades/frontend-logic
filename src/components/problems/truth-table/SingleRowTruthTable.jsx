@@ -137,7 +137,7 @@ export default function SingleRowTruthTable({
     compound: toSymbol(nextCompound),
   }), [])
 
-  const { status, message, isChecking, handleCheck, handleStartOver, setStatus, setMessage, attemptCount, maxAttempts, isLocked } = useProblemChecker({
+  const { status, message, isChecking, handleCheck, handleStartOver, setStatus, setMessage, attemptCount, maxAttempts, isLocked, showSolution } = useProblemChecker({
     answer: expectedAnswer,
     problemType: 'single-row-truth-table',
     question: problem,
@@ -159,6 +159,8 @@ export default function SingleRowTruthTable({
     assignmentQuestionId,
     attemptLimit,
     initialAttemptCount: savedState?.attemptCount ?? 0,
+    solved: savedState?.solved,
+    hasSolution: expectedRow.length > 0,
   })
 
   const handleCheckCurrent = () => {
@@ -272,7 +274,7 @@ export default function SingleRowTruthTable({
           </RadioGroup>
         </FormControl>
       </Box>
-      {isLocked && status !== 'correct' && expectedRow.length > 0 && (
+      {showSolution && (
         <TruthTableSection title="Correct Answer">
           <Box sx={{ display: 'grid', gap: 2 }}>
             {renderTableSet([[expectedRow]], true)}

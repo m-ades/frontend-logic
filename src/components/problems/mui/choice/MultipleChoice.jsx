@@ -91,7 +91,8 @@ export default function MultipleChoice({
         : isMissingSingleValue(selectedValue))
   )
 
-  const { status, message, isChecking, handleCheck, handleStartOver, setStatus, setMessage, attemptCount, maxAttempts, isLocked } = useProblemChecker({
+  const correctAnswer = answer ?? problem?.answer ?? problem?.answerIndex ?? problem?.answerIndices
+  const { status, message, isChecking, handleCheck, handleStartOver, setStatus, setMessage, attemptCount, maxAttempts, isLocked, showSolution } = useProblemChecker({
     answer,
     problemType: 'multiple-choice',
     question: problem,
@@ -116,10 +117,10 @@ export default function MultipleChoice({
     assignmentQuestionId,
     attemptLimit,
     initialAttemptCount: savedState?.attemptCount ?? 0,
+    solved: savedState?.solved,
+    hasSolution: isComposite || correctAnswer != null,
   })
 
-  const correctAnswer = answer ?? problem?.answer ?? problem?.answerIndex ?? problem?.answerIndices
-  const showSolution = isLocked && status !== 'correct' && (isComposite || correctAnswer !== undefined && correctAnswer !== null)
   const isSubmitDisabled = isLocked || isAssignmentLocked || hasIncompleteSelection()
 
   useEffect(() => {

@@ -158,6 +158,8 @@ export default function ComboTranslationTruthTable({
     assignmentQuestionId,
     attemptLimit,
     initialAttemptCount: savedState?.attemptCount ?? 0,
+    solved: savedState?.solved,
+    hasSolution: expectedAnswer != null,
   })
 
   const status = problemChecker.status
@@ -169,8 +171,9 @@ export default function ComboTranslationTruthTable({
   const attemptCount = problemChecker.attemptCount
   const maxAttempts = problemChecker.maxAttempts
   const isLocked = problemChecker.isLocked
+  const isSolved = problemChecker.isSolved
+  const showSolution = problemChecker.showSolution
 
-  const showSolution = attemptCount >= maxAttempts && status !== 'correct' && expectedAnswer != null
   const answerArgumentLine = expectedAnswer ? formatArgumentLine(expectedAnswer) : ''
 
   const handleArgumentChange = (value) => {
@@ -249,14 +252,14 @@ export default function ComboTranslationTruthTable({
             updateState({ tableState: next })
           }}
           hideActions
-          suppressReveal={status === 'correct' || attemptCount < maxAttempts || showSolution}
+          suppressReveal={!isLocked || isSolved || showSolution}
           embedded
           parentStatus={status}
           parentAttemptCount={attemptCount}
           parentAttemptLimit={maxAttempts}
         />
       )}
-      <SolutionReveal show={showSolution && Boolean(answerProof)}>
+      <SolutionReveal show={showSolution}>
         <Typography variant="body2" sx={{ mb: 1, fontWeight: 600 }}>
           Argument line
         </Typography>

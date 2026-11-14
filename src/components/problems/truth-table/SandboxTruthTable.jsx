@@ -238,7 +238,28 @@ export default function SandboxTruthTable({
     })
   }
 
-  const { status, message, isChecking, handleCheck, handleStartOver, setMessage, attemptCount, maxAttempts, isLocked } =
+  const correctIndices = Array.isArray(answer)
+    ? answer
+    : (answer !== undefined && answer !== null ? [answer] : [])
+  const solutionItems = useMemo(
+    () =>
+      mcQuestions.flatMap((mcq, qIdx) => {
+        const expected = correctIndices[qIdx] ?? (isMultiSelectSubquestion(mcq)
+          ? mcq?.answerIndices
+          : mcq?.answerIndex ?? mcq?.answer ?? mcq?.correctIndex)
+        const selection = normalizeSubquestionSelection(mcq, expected)
+        const indices = Array.isArray(selection) ? selection : (selection === '' ? [] : [selection])
+        const choices = getSubquestionChoices(mcq)
+        if (indices.length === 0) return []
+        return [{
+          key: `solution-${qIdx}`,
+          prompt: mcq?.prompt,
+          content: indices.map((index) => choices[index]).join('; '),
+        }]
+      }),
+    [correctIndices, mcQuestions]
+  )
+  const { status, message, isChecking, handleCheck, handleStartOver, setMessage, attemptCount, maxAttempts, isLocked, showSolution } =
     useProblemChecker({
       answer,
       problemType,
@@ -261,30 +282,9 @@ export default function SandboxTruthTable({
       assignmentQuestionId,
       attemptLimit,
       initialAttemptCount: savedState?.attemptCount ?? 0,
+      solved: savedState?.solved,
+      hasSolution: solutionItems.length > 0,
     })
-
-  const correctIndices = Array.isArray(answer)
-    ? answer
-    : (answer !== undefined && answer !== null ? [answer] : [])
-  const solutionItems = useMemo(
-    () =>
-      mcQuestions.flatMap((mcq, qIdx) => {
-        const expected = correctIndices[qIdx] ?? (isMultiSelectSubquestion(mcq)
-          ? mcq?.answerIndices
-          : mcq?.answerIndex ?? mcq?.answer ?? mcq?.correctIndex)
-        const selection = normalizeSubquestionSelection(mcq, expected)
-        const indices = Array.isArray(selection) ? selection : (selection === '' ? [] : [selection])
-        const choices = getSubquestionChoices(mcq)
-        if (indices.length === 0) return []
-        return [{
-          key: `solution-${qIdx}`,
-          prompt: mcq?.prompt,
-          content: indices.map((index) => choices[index]).join('; '),
-        }]
-      }),
-    [correctIndices, mcQuestions]
-  )
-  const showSolution = isLocked && status !== 'correct' && solutionItems.length > 0
 
   return (
     <ProblemFrame

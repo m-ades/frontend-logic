@@ -661,7 +661,7 @@ function ProofTabs({
                         const isDerivation = !proof.type || isDerivationProblemType(proof.type)
                         const shouldAttachAttempts = !isDerivation && proof.type
                         const savedStateWithAttempts = shouldAttachAttempts
-                          ? { ...(savedState || {}), attemptCount: proof.attemptCount ?? 0 }
+                          ? { ...(savedState || {}), attemptCount: proof.attemptCount ?? 0, solved: completedProofs.has(proof.id) }
                           : savedState
 
                         if (proof.type === 'truth-table') {
