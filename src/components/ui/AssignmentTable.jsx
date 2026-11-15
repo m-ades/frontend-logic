@@ -49,6 +49,126 @@ export default function AssignmentTable({
   const dueDateLabel = (item) => (
     formatEasternDateTime(item.dueDate, item.dueTime) ?? "—"
   );
+  // the pencil only shows while the due date is hovered
+  const dueDateHoverSx = {
+    "& .due-date-pencil": {
+      opacity: 0,
+      transition: "opacity 0.15s ease",
+    },
+    "&:hover .due-date-pencil": { opacity: 1 },
+  };
+  const dueDate = (item) => (
+    <Stack direction="row" alignItems="center" spacing={0.5}>
+      <Typography variant="body2" color="text.secondary">
+        {dueDateLabel(item)}
+      </Typography>
+      {onEditDueDate && (
+        <Tooltip title="Edit due date">
+          <IconButton
+            className="due-date-pencil"
+            size="small"
+            onClick={(e) => {
+              e.stopPropagation();
+              onEditDueDate(item);
+            }}
+            sx={{ p: 0.25 }}
+          >
+            <EditIcon fontSize="small" />
+          </IconButton>
+        </Tooltip>
+      )}
+    </Stack>
+  );
+  const completion = (item, centered) => {
+    const totalStudents = item.totalStudents ?? 0;
+    const numerator = item.submissions ?? item.completions ?? 0;
+    const completionRate = totalStudents > 0 ? roundNumber((numerator / totalStudents) * 100) : 0;
+    return (
+      <Stack direction="row" spacing={centered ? 1 : 0.5} alignItems="center" justifyContent={centered ? "center" : undefined}>
+        <Typography variant="body2">
+          {numerator}/{totalStudents}
+        </Typography>
+        {completionRate === 100 && (
+          <CheckCircle size={16} color="#4caf50" />
+        )}
+      </Stack>
+    );
+  };
+  const average = (item) => (
+    <Typography variant="body2" fontWeight={600}>
+      {item.averageGrade == null ? "—" : `${formatNumber(item.averageGrade)}%`}
+    </Typography>
+  );
+  const statusChip = (item) => (
+    <Chip
+      label={getStatusText(item)}
+      color={getStatusColor(item)}
+      size="small"
+      sx={{ fontWeight: 600 }}
+    />
+  );
+  const nameLink = (item, sx, noWrap = false) => (
+    <>
+      {isPractice && <PracticeIcon sx={{ fontSize: 16, color: "text.secondary" }} />}
+      <Typography
+        component={RouterLink}
+        to={getItemPath(item)}
+        state={navigationState}
+        variant="body2"
+        fontWeight={500}
+        noWrap={noWrap}
+        sx={{
+          color: "inherit",
+          textDecoration: "none",
+          cursor: "pointer",
+          ...sx,
+          "&:hover": {
+            color: "primary.main",
+            textDecoration: "underline",
+          },
+        }}
+      >
+        {item.name}
+      </Typography>
+      {item.isLocked && <Lock size={14} color="#666" />}
+    </>
+  );
+  const actions = (item, justifyContent) => (
+    <Stack direction="row" spacing={0.5} justifyContent={justifyContent}>
+      <Tooltip title="Open Assignment">
+        <IconButton
+          size="small"
+          component={RouterLink}
+          to={getItemPath(item)}
+          state={navigationState}
+          aria-label={`Open ${item.name}`}
+        >
+          <FileEdit size={18} />
+        </IconButton>
+      </Tooltip>
+      <Tooltip title={item.isLocked ? "Unlock" : "Lock"}>
+        <IconButton
+          size="small"
+          onClick={() => onToggleLock(item.id)}
+          color={item.isLocked ? "default" : "warning"}
+        >
+          {item.isLocked ? (
+            <Lock size={18} />
+          ) : (
+            <Unlock size={18} />
+          )}
+        </IconButton>
+      </Tooltip>
+      <Tooltip title="More Actions">
+        <IconButton
+          size="small"
+          onClick={(e) => onMenuOpen(e, item)}
+        >
+          <MoreVertical size={18} />
+        </IconButton>
+      </Tooltip>
+    </Stack>
+  );
 
   if (items.length === 0) {
     return (
@@ -79,175 +199,69 @@ export default function AssignmentTable({
     return (
       <Paper elevation={2} sx={{ width: "100%", overflow: "hidden" }}>
         <Stack divider={<Divider flexItem />} sx={{ width: "100%" }}>
-          {items.map((item) => {
-            const statusColor = getStatusColor(item);
-            const statusText = getStatusText(item);
-            const totalStudents = item.totalStudents ?? 0;
-            const numerator = item.submissions ?? item.completions ?? 0;
-            const completionRate =
-              totalStudents > 0
-                ? roundNumber((numerator / totalStudents) * 100)
-                : 0;
-            const completionNode = (
-              <Stack direction="row" spacing={0.5} alignItems="center">
-                <Typography variant="body2">
-                  {numerator}/{totalStudents}
-                </Typography>
-                {completionRate === 100 && (
-                  <CheckCircle size={16} color="#4caf50" />
-                )}
-              </Stack>
-            );
-
-            return (
-              <Box key={item.id} sx={{ p: 2 }}>
-                <Stack spacing={1.5}>
+          {items.map((item) => (
+            <Box key={item.id} sx={{ p: 2 }}>
+              <Stack spacing={1.5}>
+                <Stack
+                  direction="row"
+                  alignItems="center"
+                  justifyContent="space-between"
+                  spacing={1}
+                  flexWrap="wrap"
+                >
                   <Stack
                     direction="row"
                     alignItems="center"
-                    justifyContent="space-between"
                     spacing={1}
-                    flexWrap="wrap"
+                    sx={{ minWidth: 0 }}
                   >
-                    <Stack
-                      direction="row"
-                      alignItems="center"
-                      spacing={1}
-                      sx={{ minWidth: 0 }}
-                    >
-                      {isPractice && <PracticeIcon sx={{ fontSize: 16, color: "text.secondary" }} />}
-                      <Typography
-                        component={RouterLink}
-                        to={getItemPath(item)}
-                        state={navigationState}
-                        variant="body2"
-                        fontWeight={500}
-                        sx={{
-                          color: "inherit",
-                          textDecoration: "none",
-                          cursor: "pointer",
-                          wordBreak: "break-word",
-                          "&:hover": {
-                            color: "primary.main",
-                            textDecoration: "underline",
-                          },
-                        }}
-                      >
-                        {item.name}
-                      </Typography>
-                      {item.isLocked && <Lock size={14} color="#666" />}
-                    </Stack>
-                    <Chip
-                      label={statusText}
-                      color={statusColor}
-                      size="small"
-                      sx={{ fontWeight: 600 }}
-                    />
+                    {nameLink(item, { wordBreak: "break-word" })}
                   </Stack>
+                  {statusChip(item)}
+                </Stack>
 
-                  {!isPractice && (
-                    <Stack
-                      direction="row"
-                      justifyContent="space-between"
-                      alignItems="center"
-                      sx={{
-                        "& .due-date-pencil": {
-                          opacity: 0,
-                          transition: "opacity 0.15s ease",
-                        },
-                        "&:hover .due-date-pencil": { opacity: 1 },
-                      }}
-                    >
-                      <Typography variant="caption" color="text.secondary">
-                        Due date
-                      </Typography>
-                      <Stack direction="row" alignItems="center" spacing={0.5}>
-                        <Typography variant="body2" color="text.secondary">
-                          {dueDateLabel(item)}
-                        </Typography>
-                        {onEditDueDate && (
-                          <Tooltip title="Edit due date">
-                            <IconButton
-                              className="due-date-pencil"
-                              size="small"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                onEditDueDate(item);
-                              }}
-                              sx={{ p: 0.25 }}
-                            >
-                              <EditIcon fontSize="small" />
-                            </IconButton>
-                          </Tooltip>
-                        )}
-                      </Stack>
-                    </Stack>
-                  )}
+                {!isPractice && (
+                  <Stack
+                    direction="row"
+                    justifyContent="space-between"
+                    alignItems="center"
+                    sx={dueDateHoverSx}
+                  >
+                    <Typography variant="caption" color="text.secondary">
+                      Due date
+                    </Typography>
+                    {dueDate(item)}
+                  </Stack>
+                )}
 
-                  {isPractice ? (
+                {isPractice ? (
+                  <Stack direction="row" justifyContent="space-between" alignItems="center">
+                    <Typography variant="caption" color="text.secondary">
+                      Completions
+                    </Typography>
+                    {completion(item, false)}
+                  </Stack>
+                ) : (
+                  <Stack spacing={1}>
                     <Stack direction="row" justifyContent="space-between" alignItems="center">
                       <Typography variant="caption" color="text.secondary">
-                        Completions
+                        Submissions
                       </Typography>
-                      {completionNode}
+                      {completion(item, false)}
                     </Stack>
-                  ) : (
-                    <Stack spacing={1}>
-                      <Stack direction="row" justifyContent="space-between" alignItems="center">
-                        <Typography variant="caption" color="text.secondary">
-                          Submissions
-                        </Typography>
-                        {completionNode}
-                      </Stack>
-                      <Stack direction="row" justifyContent="space-between" alignItems="center">
-                        <Typography variant="caption" color="text.secondary">
-                          Average
-                        </Typography>
-                        <Typography variant="body2" fontWeight={600}>
-                          {item.averageGrade == null ? "—" : `${formatNumber(item.averageGrade)}%`}
-                        </Typography>
-                      </Stack>
+                    <Stack direction="row" justifyContent="space-between" alignItems="center">
+                      <Typography variant="caption" color="text.secondary">
+                        Average
+                      </Typography>
+                      {average(item)}
                     </Stack>
-                  )}
-
-                  <Stack direction="row" spacing={0.5} justifyContent="flex-end">
-                    <Tooltip title="Open Assignment">
-                      <IconButton
-                        size="small"
-                        component={RouterLink}
-                        to={getItemPath(item)}
-                        state={navigationState}
-                        aria-label={`Open ${item.name}`}
-                      >
-                        <FileEdit size={18} />
-                      </IconButton>
-                    </Tooltip>
-                    <Tooltip title={item.isLocked ? "Unlock" : "Lock"}>
-                      <IconButton
-                        size="small"
-                        onClick={() => onToggleLock(item.id)}
-                        color={item.isLocked ? "default" : "warning"}
-                      >
-                        {item.isLocked ? (
-                          <Lock size={18} />
-                        ) : (
-                          <Unlock size={18} />
-                        )}
-                      </IconButton>
-                    </Tooltip>
-                    <Tooltip title="More Actions">
-                      <IconButton
-                        size="small"
-                        onClick={(e) => onMenuOpen(e, item)}
-                      >
-                        <MoreVertical size={18} />
-                      </IconButton>
-                    </Tooltip>
                   </Stack>
-                </Stack>
-              </Box>
-            );
-          })}
+                )}
+
+                {actions(item, "flex-end")}
+              </Stack>
+            </Box>
+          ))}
         </Stack>
       </Paper>
     );
@@ -260,7 +274,7 @@ export default function AssignmentTable({
           <TableHead>
             <TableRow>
               <TableCell sx={{ fontWeight: 600, width: "25%" }}>
-                {isPractice ? "Name" : "Name"}
+                Name
               </TableCell>
               <TableCell sx={{ fontWeight: 600 }}>Status</TableCell>
               {!isPractice && (
@@ -288,177 +302,36 @@ export default function AssignmentTable({
             </TableRow>
           </TableHead>
           <TableBody>
-            {items.map((item) => {
-              const statusColor = getStatusColor(item);
-              const statusText = getStatusText(item);
-              const completionRate =
-                item.totalStudents > 0
-                  ? roundNumber(
-                      ((item.submissions || item.completions) /
-                        item.totalStudents) *
-                        100
-                    )
-                  : 0;
-
-              return (
-                <TableRow key={item.id} hover>
-                  <TableCell sx={{ width: "25%", overflow: "hidden" }}>
-                    <Box sx={{ display: "flex", alignItems: "center", gap: 1, minWidth: 0, overflow: "hidden" }}>
-                      {isPractice && <PracticeIcon sx={{ fontSize: 16, color: "text.secondary" }} />}
-                      <Typography
-                        component={RouterLink}
-                        to={getItemPath(item)}
-                        state={navigationState}
-                        variant="body2"
-                        fontWeight={500}
-                        noWrap
-                        sx={{
-                          color: "inherit",
-                          textDecoration: "none",
-                          cursor: "pointer",
-                          minWidth: 0,
-                          overflow: "hidden",
-                          textOverflow: "ellipsis",
-                          "&:hover": {
-                            color: "primary.main",
-                            textDecoration: "underline",
-                          },
-                        }}
-                      >
-                        {item.name}
-                      </Typography>
-                      {item.isLocked && <Lock size={14} color="#666" />}
+            {items.map((item) => (
+              <TableRow key={item.id} hover>
+                <TableCell sx={{ width: "25%", overflow: "hidden" }}>
+                  <Box sx={{ display: "flex", alignItems: "center", gap: 1, minWidth: 0, overflow: "hidden" }}>
+                    {nameLink(item, { minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" }, true)}
+                  </Box>
+                </TableCell>
+                <TableCell>
+                  {statusChip(item)}
+                </TableCell>
+                {!isPractice && (
+                  <TableCell>
+                    <Box sx={dueDateHoverSx}>
+                      {dueDate(item)}
                     </Box>
                   </TableCell>
-                  <TableCell>
-                    <Chip
-                      label={statusText}
-                      color={statusColor}
-                      size="small"
-                      sx={{ fontWeight: 600 }}
-                    />
-                  </TableCell>
-                  {!isPractice && (
-                    <TableCell>
-                      <Box
-                        sx={{
-                          "& .due-date-pencil": {
-                            opacity: 0,
-                            transition: "opacity 0.15s ease",
-                          },
-                          "&:hover .due-date-pencil": { opacity: 1 },
-                        }}
-                      >
-                        <Stack direction="row" alignItems="center" spacing={0.5}>
-                          <Typography variant="body2" color="text.secondary">
-                            {dueDateLabel(item)}
-                          </Typography>
-                          {onEditDueDate && (
-                            <Tooltip title="Edit due date">
-                              <IconButton
-                                className="due-date-pencil"
-                                size="small"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  onEditDueDate(item);
-                                }}
-                                sx={{ p: 0.25 }}
-                              >
-                                <EditIcon fontSize="small" />
-                              </IconButton>
-                            </Tooltip>
-                          )}
-                        </Stack>
-                      </Box>
-                    </TableCell>
-                  )}
-                  {isPractice ? (
-                    <TableCell align="center">
-                      <Box
-                        sx={{
-                          display: "flex",
-                          alignItems: "center",
-                          justifyContent: "center",
-                          gap: 1,
-                        }}
-                      >
-                        <Typography variant="body2">
-                          {item.completions}/{item.totalStudents}
-                        </Typography>
-                        {completionRate === 100 && (
-                          <CheckCircle size={16} color="#4caf50" />
-                        )}
-                      </Box>
-                    </TableCell>
-                  ) : (
-                    <>
-                      <TableCell align="center">
-                        <Box
-                          sx={{
-                            display: "flex",
-                            alignItems: "center",
-                            justifyContent: "center",
-                            gap: 1,
-                          }}
-                        >
-                          <Typography variant="body2">
-                            {item.submissions}/{item.totalStudents}
-                          </Typography>
-                          {completionRate === 100 && (
-                            <CheckCircle size={16} color="#4caf50" />
-                          )}
-                        </Box>
-                      </TableCell>
-                      <TableCell align="center">
-                        <Typography variant="body2" fontWeight={600}>
-                          {item.averageGrade == null ? "—" : `${formatNumber(item.averageGrade)}%`}
-                        </Typography>
-                      </TableCell>
-                    </>
-                  )}
+                )}
+                <TableCell align="center">
+                  {completion(item, true)}
+                </TableCell>
+                {!isPractice && (
                   <TableCell align="center">
-                    <Stack
-                      direction="row"
-                      spacing={0.5}
-                      justifyContent="center"
-                    >
-                      <Tooltip title="Open Assignment">
-                        <IconButton
-                          size="small"
-                          component={RouterLink}
-                          to={getItemPath(item)}
-                          state={navigationState}
-                          aria-label={`Open ${item.name}`}
-                        >
-                          <FileEdit size={18} />
-                        </IconButton>
-                      </Tooltip>
-                      <Tooltip title={item.isLocked ? "Unlock" : "Lock"}>
-                        <IconButton
-                          size="small"
-                          onClick={() => onToggleLock(item.id)}
-                          color={item.isLocked ? "default" : "warning"}
-                        >
-                          {item.isLocked ? (
-                            <Lock size={18} />
-                          ) : (
-                            <Unlock size={18} />
-                          )}
-                        </IconButton>
-                      </Tooltip>
-                      <Tooltip title="More Actions">
-                        <IconButton
-                          size="small"
-                          onClick={(e) => onMenuOpen(e, item)}
-                        >
-                          <MoreVertical size={18} />
-                        </IconButton>
-                      </Tooltip>
-                    </Stack>
+                    {average(item)}
                   </TableCell>
-                </TableRow>
-              );
-            })}
+                )}
+                <TableCell align="center">
+                  {actions(item, "center")}
+                </TableCell>
+              </TableRow>
+            ))}
           </TableBody>
         </Table>
       </Box>
