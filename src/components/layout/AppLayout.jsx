@@ -2,8 +2,7 @@ import { Navigate, useNavigate, useLocation } from "react-router-dom";
 import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Alert, Button } from "@mui/material";
-import StudentSidebarStructure from "./StudentSidebarStructure.jsx";
-import InstructorSidebarStructure from "./InstructorSidebarStructure.jsx";
+import { instructorSidebarLinks, studentSidebarLinks } from "./sidebarLinks.jsx";
 import { useAuthState, useAuthDispatch, logout } from "../../context/AuthContext";
 import {
   useCoursesDispatch,
@@ -91,10 +90,9 @@ function AppShell({ children }) {
 
   const isInstructorRoute = isInstructorRole(user?.role)
     && new URLSearchParams(location.search).get("preview") !== "student";
-  const baseSidebarStructure = isInstructorRoute
-    ? InstructorSidebarStructure
-    : StudentSidebarStructure;
-  const sidebarStructure = baseSidebarStructure;
+  const sidebarStructure = isInstructorRoute
+    ? instructorSidebarLinks
+    : studentSidebarLinks;
   const logicSystem = activeCourse?.logicSystem ?? activeCourse?.logic_system;
 
   const routeKind = isInstructorRoute ? "instructor" : "student";

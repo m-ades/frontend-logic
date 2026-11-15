@@ -1,7 +1,6 @@
 import { Navigate, useLocation, useNavigate } from "react-router-dom";
 import { useMemo } from "react";
-import StudentSidebarStructure from "./StudentSidebarStructure.jsx";
-import InstructorSidebarStructure from "./InstructorSidebarStructure.jsx";
+import { instructorSidebarLinks, studentSidebarLinks } from "./sidebarLinks.jsx";
 import { AppRuntimeProvider } from "../../context/AppRuntimeContext.jsx";
 import { useSandbox } from "../../context/SandboxContext.jsx";
 import { useInstructorSandbox } from "../../context/InstructorSandboxContext.jsx";
@@ -18,8 +17,38 @@ const INSTRUCTOR_SANDBOX_PREFIX = "/sandbox/instructor";
 const sandboxSidebarLabels = new Set(["Dashboard", "Assignments", "Practice", "Textbook", "Grades"]);
 const remapInstructorPath = (path) => remapRoutePath(path, "", INSTRUCTOR_SANDBOX_PREFIX);
 
-function SandboxFrame({ children, runtimeValue, sidebarStructure, onExit }) {
+// both sandbox roles share this runtime and add their own store and course actions
+const buildSandboxRuntime = (routeKind, runtimePaths, user, courseState, { courseActions, ...stores }) => ({
+  mode: "sandbox",
+  ...runtimePaths,
+  isSandbox: true,
+  getBreadcrumbInfo: (pathname, returnTo) => buildBreadcrumbInfo(pathname, {
+    routeKind,
+    routePrefix: runtimePaths.routePrefix,
+    stripPrefix: runtimePaths.routePrefix,
+    returnTo,
+  }),
+  storageScope: "session",
+  user,
+  courses: courseState.courses,
+  activeCourseId: courseState.activeCourseId,
+  sandbox: null,
+  instructorSandbox: null,
+  ...stores,
+  courseState,
+  courseActions: {
+    initializeCourses: async () => undefined,
+    resetCourses: async () => undefined,
+    setAssignments: () => undefined,
+    setPractices: () => undefined,
+    setGradebook: () => undefined,
+    ...courseActions,
+  },
+});
+
+function SandboxFrame({ children, runtimeValue, sidebarStructure }) {
   const location = useLocation();
+  const navigate = useNavigate();
   const activeCourse = runtimeValue?.courseState?.courses?.find(
     (course) => course.id === runtimeValue?.courseState?.activeCourseId
   );
@@ -34,7 +63,7 @@ function SandboxFrame({ children, runtimeValue, sidebarStructure, onExit }) {
       <ShellFrame
         location={location}
         sidebarStructure={sidebarStructure}
-        onSignOut={onExit}
+        onSignOut={() => navigate("/")}
         onOpenSettings={undefined}
         logicSystem={logicSystem}
       >
@@ -45,7 +74,6 @@ function SandboxFrame({ children, runtimeValue, sidebarStructure, onExit }) {
 }
 
 export default function SandboxLayout({ children }) {
-  const navigate = useNavigate();
   const sandbox = useSandbox();
   const runtimePaths = useMemo(
     () => buildRuntimePaths("student", STUDENT_SANDBOX_PREFIX),
@@ -67,35 +95,15 @@ export default function SandboxLayout({ children }) {
     initialized: true,
   }), [sandbox.activeCourseId, sandbox.assignments, sandbox.courses, sandbox.practices]);
 
-  const runtimeValue = useMemo(() => ({
-    mode: "sandbox",
-    ...runtimePaths,
-    isSandbox: true,
-    getBreadcrumbInfo: (pathname, returnTo) => buildBreadcrumbInfo(pathname, {
-      routeKind: "student",
-      routePrefix: runtimePaths.routePrefix,
-      stripPrefix: runtimePaths.routePrefix,
-      returnTo,
-    }),
-    storageScope: "session",
-    user: sandbox.user,
-    courses: courseState.courses,
-    activeCourseId: courseState.activeCourseId,
+  const runtimeValue = useMemo(() => buildSandboxRuntime("student", runtimePaths, sandbox.user, courseState, {
     sandbox,
-    instructorSandbox: null,
-    courseState,
     courseActions: {
       setActiveCourse: sandbox.setActiveCourseId,
-      initializeCourses: async () => undefined,
-      resetCourses: async () => undefined,
       addNewCourse: async () => undefined,
-      setAssignments: () => undefined,
-      setPractices: () => undefined,
-      setGradebook: () => undefined,
     },
   }), [courseState, runtimePaths, sandbox]);
 
-  const sidebarStructure = StudentSidebarStructure
+  const sidebarStructure = studentSidebarLinks
     .filter((item) => sandboxSidebarLabels.has(item.label))
     .map((item) => ({
       ...item,
@@ -103,48 +111,23 @@ export default function SandboxLayout({ children }) {
     }));
 
   return (
-    <SandboxFrame
-      runtimeValue={runtimeValue}
-      sidebarStructure={sidebarStructure}
-      onExit={() => navigate("/")}
-    >
+    <SandboxFrame runtimeValue={runtimeValue} sidebarStructure={sidebarStructure}>
       {children}
     </SandboxFrame>
   );
 }
 export function InstructorSandboxLayout({ children }) {
-  const navigate = useNavigate();
   const sandbox = useInstructorSandbox();
   const runtimePaths = useMemo(
     () => buildRuntimePaths("instructor", INSTRUCTOR_SANDBOX_PREFIX),
     []
   );
 
-  const runtimeValue = useMemo(() => ({
-    mode: "sandbox",
-    ...runtimePaths,
-    isSandbox: true,
-    getBreadcrumbInfo: (pathname, returnTo) => buildBreadcrumbInfo(pathname, {
-      routeKind: "instructor",
-      routePrefix: runtimePaths.routePrefix,
-      stripPrefix: runtimePaths.routePrefix,
-      returnTo,
-    }),
-    storageScope: "session",
-    user: sandbox.user,
-    courses: sandbox.courseState.courses,
-    activeCourseId: sandbox.courseState.activeCourseId,
-    sandbox: null,
+  const runtimeValue = useMemo(() => buildSandboxRuntime("instructor", runtimePaths, sandbox.user, sandbox.courseState, {
     instructorSandbox: sandbox,
-    courseState: sandbox.courseState,
     courseActions: {
       setActiveCourse: sandbox.setActiveCourseId,
       addNewCourse: sandbox.addNewCourse,
-      initializeCourses: async () => undefined,
-      resetCourses: async () => undefined,
-      setAssignments: () => undefined,
-      setPractices: () => undefined,
-      setGradebook: () => undefined,
       createAssignment: sandbox.createAssignment,
       updateAssignment: sandbox.updateAssignment,
       toggleAssignmentLock: sandbox.toggleAssignmentLock,
@@ -184,7 +167,7 @@ export function InstructorSandboxLayout({ children }) {
     },
   }), [runtimePaths, sandbox]);
 
-  const sidebarStructure = InstructorSidebarStructure
+  const sidebarStructure = instructorSidebarLinks
     .filter((item) => item.label !== "Contact")
     .map((item) => ({
       ...item,
@@ -192,11 +175,7 @@ export function InstructorSandboxLayout({ children }) {
     }));
 
   return (
-    <SandboxFrame
-      runtimeValue={runtimeValue}
-      sidebarStructure={sidebarStructure}
-      onExit={() => navigate("/")}
-    >
+    <SandboxFrame runtimeValue={runtimeValue} sidebarStructure={sidebarStructure}>
       {children}
     </SandboxFrame>
   );
