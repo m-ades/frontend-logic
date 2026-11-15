@@ -1,3 +1,4 @@
+import { withQuestionProgress } from './sandboxProgress.js'
 import { createContext, useContext, useEffect, useMemo, useState } from 'react'
 import {
   SANDBOX_COURSE,
@@ -27,20 +28,6 @@ const createInitialState = () => ({
   questionStates: {},
   completedQuestionIds: [],
 })
-
-const normalizeQuestionState = (value) => {
-  if (value && typeof value === 'object' && !Array.isArray(value)) {
-    return value
-  }
-  return { ans: value }
-}
-
-// rough match for the api's 10 minute break rule, gaps between edits over it don't count
-const WORK_BREAK_MS = 10 * 60000
-const addWorkTime = (previous, now) => {
-  const gap = now - Number(previous.lastTouchedAt)
-  return (Number(previous.activeMs) || 0) + (gap > 0 && gap <= WORK_BREAK_MS ? gap : 0)
-}
 
 const assignmentBaseScore = (assignment) => (
   assignment.proofs.length > 0 ? assignment.total_points / assignment.proofs.length : 0
@@ -213,47 +200,11 @@ export function SandboxProvider({ children }) {
   }, [assignments, assignmentsById, grades])
 
   const updateQuestionState = (questionId, nextState) => {
-    setState((prev) => ({
-      ...prev,
-      questionStates: {
-        ...prev.questionStates,
-        [questionId]: (() => {
-          const now = Date.now()
-          const previous = normalizeQuestionState(prev.questionStates?.[questionId] || {})
-          const incoming = normalizeQuestionState(nextState)
-          return {
-            ...previous,
-            ...incoming,
-            startedAt: previous.startedAt ?? now,
-            lastTouchedAt: now,
-            activeMs: addWorkTime(previous, now),
-          }
-        })(),
-      },
-    }))
+    setState((prev) => withQuestionProgress(prev, questionId, nextState, { trackTime: true }))
   }
 
   const markQuestionComplete = (questionId) => {
-    setState((prev) => {
-      const next = new Set(prev.completedQuestionIds || [])
-      next.add(questionId)
-      const now = Date.now()
-      const previous = normalizeQuestionState(prev.questionStates?.[questionId] || {})
-      return {
-        ...prev,
-        completedQuestionIds: Array.from(next),
-        questionStates: {
-          ...prev.questionStates,
-          [questionId]: {
-            ...previous,
-            startedAt: previous.startedAt ?? now,
-            completedAt: previous.completedAt ?? now,
-            lastTouchedAt: now,
-            activeMs: addWorkTime(previous, now),
-          },
-        },
-      }
-    })
+    setState((prev) => withQuestionProgress(prev, questionId, undefined, { complete: true, trackTime: true }))
   }
 
   const resetSandbox = () => {
