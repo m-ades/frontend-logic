@@ -1,0 +1,2 @@
+# imported textbook build stays out of language stats and collapses in diffs
+public/textbook-assets/** linguist-vendored linguist-generated
