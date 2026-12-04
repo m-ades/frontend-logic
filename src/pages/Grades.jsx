@@ -6,7 +6,7 @@ import { DataGrid } from '@mui/x-data-grid'
 import ThemedCard from '../components/ui/ThemedCard.jsx'
 import LoadingSpinner from '../components/ui/LoadingSpinner.jsx'
 import { formatDateTime } from '../utils/formatting.js'
-import { API_CONFIG, fetchJson, getActiveUserId } from '../utils/api.js'
+import { fetchJson, getActiveUserId } from '../utils/api.js'
 import { sortAssignmentsBySubchapter } from '../utils/assignmentSort.js'
 import { courseAssignmentsQuery } from '../context/CoursesContext.jsx'
 import { useAppRuntime } from '../hooks/useAppRuntime.js'
@@ -24,7 +24,6 @@ function NoRowsOverlay() {
 export default function Grades() {
   const isMobile = useMediaQuery((theme) => theme.breakpoints.down('sm'))
   const { isSandbox, sandbox: sandboxData, user, activeCourseId } = useAppRuntime()
-  const courseId = activeCourseId ?? API_CONFIG.courseId
   const courseIdForApi = isSandbox ? null : (activeCourseId ?? null)
   const userId = isSandbox ? user.id : getActiveUserId()
 

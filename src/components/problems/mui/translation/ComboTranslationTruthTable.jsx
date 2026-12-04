@@ -1,17 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Box, Typography } from '@mui/material'
-import InstructorQuestionEditor from '../../InstructorQuestionEditor.jsx'
-import SolutionReveal from '../../SolutionReveal.jsx'
 import getSyntax from '@logic-app/logic-engine/symbolic/libsyntax.js'
 import ProblemFrame from '../frame/ProblemFrame.jsx'
-import ProblemSetButtons from '../frame/ProblemSetButtons.jsx'
 import FormulaField from '../inputs/FormulaField.jsx'
 import SymbolButtonRow from '../../../ui/logic-engine/SymbolButtonRow.jsx'
 import { SLASH_SEPARATOR_BUTTONS } from '../../../ui/logic-engine/symbolButtons.js'
 import TruthTableEditor from '../../truth-table/TruthTableEditor.jsx'
 import { buildTruthTableSubmissionData } from '../../truth-table/truthTableUi.js'
 import getFormulaClass from '@logic-app/logic-engine/symbolic/formula.js'
-import { parseArgumentLine } from '@logic-app/logic-engine/argumentLine.js'
 import { useProblemChecker } from '../../../../hooks/useProblemChecker.js'
 import { getNotation, getSymbols } from '../../../../lib/logicSystems.js'
 import {
@@ -19,25 +15,12 @@ import {
   normalizeIndexedSymbols,
 } from '../../../../lib/indexedSymbols.js'
 import { parseSymbolizationKeyFromPrompt } from './symbolizationKeyboard.js'
-import { formatArgumentLine, getExpectedArgument, isWellformedArgument } from './argumentAnswer.js'
+import { formatArgumentLine, getExpectedArgument, parseArgumentStatus } from './argumentAnswer.js'
 import useIsPhone from '../../../../hooks/useIsPhone.js'
 
-export default function ComboTranslationTruthTable({
-  proof,
-  onStateChange,
-  onComplete,
-  savedState,
-  assignmentQuestionId,
-  attemptLimit,
-  isAssignmentLocked = false,
-  isInstructorView = false,
-  onQuestionSaved,
-  problemLabel,
-  logicSystem,
-}) {
+export default function ComboTranslationTruthTable({ proof, savedState, onStateChange }) {
+  const { logicSystem } = proof
   const isPhone = useIsPhone()
-  const editorRef = useRef(null)
-  const openEdit = () => editorRef.current?.open?.()
   const notation = getNotation(logicSystem)
   const allowIndexedSymbols = notation === 'calgary'
   const symbols = getSymbols(logicSystem)
@@ -72,30 +55,12 @@ export default function ComboTranslationTruthTable({
     })
   }
 
-  const parseStatus = useMemo(() => {
-    if (!argumentLine) {
-      return { ok: false, reason: '', parsed: null }
-    }
-    const quantSymbols = [syntax?.symbols?.FORALL, syntax?.symbols?.EXISTS].filter(Boolean)
-    if (quantSymbols.length > 0) {
-      const quantRegex = new RegExp(`[${quantSymbols.join('')}]`)
-      if (quantRegex.test(argumentLine)) {
-        return {
-          ok: false,
-          reason: 'Truth tables do not support quantifiers.',
-          parsed: null,
-        }
-      }
-    }
-    const parsed = parseArgumentLine(argumentLine)
-    if (parsed.error) {
-      return { ok: false, reason: parsed.error, parsed: null }
-    }
-    if (!isWellformedArgument(parsed, Formula)) {
-      return { ok: false, reason: 'Fix the argument line before building the table.', parsed: null }
-    }
-    return { ok: true, reason: '', parsed }
-  }, [Formula, argumentLine])
+  const parseStatus = useMemo(() => parseArgumentStatus(
+    argumentLine,
+    Formula,
+    'Fix the argument line before building the table.',
+    [syntax?.symbols?.FORALL, syntax?.symbols?.EXISTS].filter(Boolean)
+  ), [Formula, argumentLine, syntax])
 
   const tableProof = useMemo(() => {
     if (!parseStatus.ok || !parseStatus.parsed) return null
@@ -128,9 +93,8 @@ export default function ComboTranslationTruthTable({
     }
   }, [expectedAnswer, proof])
 
-  const problemChecker = useProblemChecker({
+  const checker = useProblemChecker({
     answer: proof?.answer ?? snapshot?.answer,
-    problemType: 'combo-translation-truth-table',
     question: snapshot,
     options: proof?.options ?? snapshot?.options,
     getAnswer: () => {
@@ -147,30 +111,17 @@ export default function ComboTranslationTruthTable({
       if (tableState && typeof tableState === 'object') payload.tableState = tableState
       return payload
     },
-    onComplete,
-    isDisabled: () => !parseStatus.ok || isAssignmentLocked,
-    resetInput: () => {
+    isIncomplete: !parseStatus.ok,
+    reset: () => {
       setArgumentLine('')
       setTableState(null)
-      updateState({ argumentLine: '', tableState: null })
+      return { argumentLine: '', tableState: null }
     },
     onStateChange: updateState,
-    assignmentQuestionId,
-    attemptLimit,
-    initialAttemptCount: savedState?.attemptCount ?? 0,
+    hasSolution: expectedAnswer != null,
   })
 
-  const status = problemChecker.status
-  const message = problemChecker.message
-  const isChecking = problemChecker.isChecking
-  const handleCheck = problemChecker.handleCheck
-  const handleStartOver = problemChecker.handleStartOver
-  const setMessage = problemChecker.setMessage
-  const attemptCount = problemChecker.attemptCount
-  const maxAttempts = problemChecker.maxAttempts
-  const isLocked = problemChecker.isLocked
 
-  const showSolution = attemptCount >= maxAttempts && status !== 'correct' && expectedAnswer != null
   const answerArgumentLine = expectedAnswer ? formatArgumentLine(expectedAnswer) : ''
 
   const handleArgumentChange = (value) => {
@@ -181,34 +132,21 @@ export default function ComboTranslationTruthTable({
 
   return (
     <ProblemFrame
+      checker={checker}
       expandForContent
-      problemLabel={problemLabel}
       prompt={promptText}
       promptSx={{ whiteSpace: 'pre-line' }}
-      isInstructorView={isInstructorView && Boolean(proof)}
-      onEditQuestion={openEdit}
-      status={status}
-      message={message}
-      onCloseStatus={() => setMessage('')}
-      actionNode={
-        <ProblemSetButtons
-          onCheck={handleCheck}
-          onStartOver={handleStartOver}
-          isChecking={isChecking}
-          isDisabled={
-            !parseStatus.ok ||
-            isLocked ||
-            isAssignmentLocked
-          }
-          align="flex-start"
-          attemptCount={attemptCount}
-          attemptLimit={maxAttempts}
-          isInstructorView={isInstructorView}
-        />
-      }
-      editorNode={isInstructorView && proof ? (
-        <InstructorQuestionEditor ref={editorRef} proof={proof} isInstructorView onSaved={onQuestionSaved} trigger="none" logicSystem={logicSystem} />
-      ) : null}
+      solution={answerProof && (
+        <>
+          <Typography variant="body2" sx={{ mb: 1, fontWeight: 600 }}>
+            Argument line
+          </Typography>
+          <Typography component="div" sx={{ mb: 2, fontFamily: 'var(--app-font-mono)', fontSize: '1rem' }}>
+            {answerArgumentLine}
+          </Typography>
+          <TruthTableEditor proof={answerProof} savedState={null} embedded solutionOnly />
+        </>
+      )}
     >
       <Typography variant="body2" color="text.secondary">
         Enter the argument as a single line, then complete the truth table and classify it.
@@ -248,33 +186,11 @@ export default function ComboTranslationTruthTable({
             setTableState(next)
             updateState({ tableState: next })
           }}
-          hideActions
-          suppressReveal={status === 'correct' || attemptCount < maxAttempts || showSolution}
           embedded
-          parentStatus={status}
-          parentAttemptCount={attemptCount}
-          parentAttemptLimit={maxAttempts}
+          // without an answer key the student's own table shows its solution
+          reveal={checker.isLocked && !checker.isSolved && !checker.showSolution}
         />
       )}
-      <SolutionReveal show={showSolution && Boolean(answerProof)}>
-        <Typography variant="body2" sx={{ mb: 1, fontWeight: 600 }}>
-          Argument line
-        </Typography>
-        <Typography component="div" sx={{ mb: 2, fontFamily: 'var(--app-font-mono)', fontSize: '1rem' }}>
-          {answerArgumentLine}
-        </Typography>
-        <TruthTableEditor
-          proof={answerProof}
-          savedState={null}
-          hideActions
-          suppressReveal={false}
-          embedded
-          solutionOnly
-          parentStatus={status}
-          parentAttemptCount={attemptCount}
-          parentAttemptLimit={maxAttempts}
-        />
-      </SolutionReveal>
     </ProblemFrame>
   )
 }

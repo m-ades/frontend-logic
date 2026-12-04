@@ -279,6 +279,39 @@ export default function TruthTableGrid({
     )
   })
 
+  // one answer cell shared by the combined and the separate table layouts
+  const renderAnswerCell = (table, tableIndex, rowIndex, colIndex, { rowMatch, isWitnessRowActive, isFirstCellInRow, isLastCellInRow, isLastRow, key, className }) => {
+    const colMatch = selectedColumns.some((col) => col.tableIndex === tableIndex && col.colIndex === colIndex)
+    const isMainOp = isMainOperatorColumn(tableIndex, colIndex)
+    const cellValue = tableInputs[tableIndex]?.[rowIndex]?.[colIndex]
+    const isHighlighted = withSelectors && (isMainOp || colMatch || (allowRowSelection && rowMatch))
+    if (renderCell) {
+      return renderCell({ tableIndex, rowIndex, colIndex, cellValue, isHighlighted, cellSx: compactCellSx })
+    }
+    return (
+      <TableCell
+        key={key}
+        className={className}
+        align="center"
+        data-tt-highlight={withSelectors && !isMainOp && (colMatch || (allowRowSelection && rowMatch)) ? 'true' : undefined}
+        sx={isHighlighted ? { ...compactCellSx, ...highlightStyle } : compactCellSx}
+        style={cellBorderStyle(
+          withSelectors && isMainOp ? mainOpBorderStyle({ bottom: isLastRow }) : undefined,
+          isWitnessRowActive ? witnessRowBorderStyle({ left: isFirstCellInRow, right: isLastCellInRow }) : undefined
+        )}
+      >
+        <TruthValueButton
+          value={cellValue}
+          onChange={(token) => onCellChange?.(tableIndex, rowIndex, colIndex, token)}
+          ariaLabel={getCellAriaLabel(table, rowIndex, colIndex)}
+          accent={false}
+          readOnly={readOnly || Boolean(isCellReadOnly?.({ table, tableIndex, rowIndex, colIndex, cellValue }))}
+          toggleValues={toggleValues}
+        />
+      </TableCell>
+    )
+  }
+
   if (combined) {
     const rowCount = tables.reduce((max, table) => Math.max(max, table?.rows?.length ?? 0), 0)
     return (
@@ -350,7 +383,6 @@ export default function TruthTableGrid({
                 {hasLetterColumns && renderLetterCells(rowIndex, rowMatch, isWitnessRowActive)}
                 {tables.map((table, tableIndex) => {
                   const isConclusion = showHurleySeparators && tableIndex === tables.length - 1 && tables.length > 1
-                  const row = table.rows[rowIndex] ?? []
                   const headerTokens = table.headerTokens && table.headerTokens.length > 0 ? table.headerTokens : table.tokens
                   return (
                     <React.Fragment key={`combined-rowfrag-${tableIndex}`}>
@@ -362,63 +394,20 @@ export default function TruthTableGrid({
                           style={isWitnessRowActive ? witnessRowBorderStyle() : undefined}
                         />
                       )}
-                      {headerTokens.map((_, colIndex) => {
-                        const colMatch = selectedColumns.some((col) => col.tableIndex === tableIndex && col.colIndex === colIndex)
-                        const isMainOp = isMainOperatorColumn(tableIndex, colIndex)
-                        const isFirstCellInRow = !hasLetterColumns && tableIndex === 0 && colIndex === 0
-                        const isLastCellInRow = tableIndex === tables.length - 1 && colIndex === headerTokens.length - 1
-                        const cellValue = tableInputs[tableIndex]?.[rowIndex]?.[colIndex]
-                        const cellReadOnly = readOnly || Boolean(isCellReadOnly?.({
-                          table,
-                          tableIndex,
-                          rowIndex,
-                          colIndex,
-                          cellValue,
-                        }))
-                        if (renderCell) {
-                          return renderCell({
-                            tableIndex,
-                            rowIndex,
-                            colIndex,
-                            cellValue,
-                            isHighlighted: withSelectors && (isMainOp || colMatch || (allowRowSelection && rowMatch)),
-                            cellSx: compactCellSx,
-                          })
-                        }
-                        return (
-                          <TableCell
-                            key={`combined-cell-${tableIndex}-${rowIndex}-${colIndex}`}
-                            className={[
-                              'tt-cell',
-                              isConclusion && colIndex === 0 ? 'tt-conclusion-cell' : '',
-                              !showHurleySeparators && tableIndex > 0 && colIndex === 0 ? 'tt-statement-start' : '',
-                              hasLetterColumns && tableIndex === 0 && colIndex === 0 ? 'tt-statement-start' : '',
-                            ].filter(Boolean).join(' ')}
-                            align="center"
-                            data-tt-highlight={withSelectors && !isMainOp && (colMatch || (allowRowSelection && rowMatch)) ? 'true' : undefined}
-                            sx={
-                              withSelectors && isMainOp
-                                ? { ...compactCellSx, ...highlightStyle }
-                                : withSelectors && (colMatch || (allowRowSelection && rowMatch))
-                                  ? { ...compactCellSx, ...highlightStyle }
-                                  : compactCellSx
-                            }
-                            style={cellBorderStyle(
-                              withSelectors && isMainOp ? mainOpBorderStyle({ bottom: rowIndex === rowCount - 1 }) : undefined,
-                              isWitnessRowActive ? witnessRowBorderStyle({ left: isFirstCellInRow, right: isLastCellInRow }) : undefined
-                            )}
-                          >
-                            <TruthValueButton
-                              value={cellValue}
-                              onChange={(token) => onCellChange?.(tableIndex, rowIndex, colIndex, token)}
-                              ariaLabel={getCellAriaLabel(table, rowIndex, colIndex)}
-                              accent={false}
-                              readOnly={cellReadOnly}
-                              toggleValues={toggleValues}
-                            />
-                          </TableCell>
-                        )
-                      })}
+                      {headerTokens.map((_, colIndex) => renderAnswerCell(table, tableIndex, rowIndex, colIndex, {
+                        rowMatch,
+                        isWitnessRowActive,
+                        isFirstCellInRow: !hasLetterColumns && tableIndex === 0 && colIndex === 0,
+                        isLastCellInRow: tableIndex === tables.length - 1 && colIndex === headerTokens.length - 1,
+                        isLastRow: rowIndex === rowCount - 1,
+                        key: `combined-cell-${tableIndex}-${rowIndex}-${colIndex}`,
+                        className: [
+                          'tt-cell',
+                          isConclusion && colIndex === 0 ? 'tt-conclusion-cell' : '',
+                          !showHurleySeparators && tableIndex > 0 && colIndex === 0 ? 'tt-statement-start' : '',
+                          hasLetterColumns && tableIndex === 0 && colIndex === 0 ? 'tt-statement-start' : '',
+                        ].filter(Boolean).join(' '),
+                      }))}
                     </React.Fragment>
                   )
                 })}
@@ -495,58 +484,15 @@ export default function TruthTableGrid({
                   return (
                   <TableRow key={`row-${tableIndex}-${rowIndex}`} className="tt-row">
                     {hasLetterColumns && tableIndex === 0 && renderLetterCells(rowIndex, rowMatch, isWitnessRowActive)}
-                    {row.map((_, colIndex) => {
-                      const colMatch = selectedColumns.some((col) => col.tableIndex === tableIndex && col.colIndex === colIndex)
-                      const isMainOp = isMainOperatorColumn(tableIndex, colIndex)
-                      const isFirstCellInRow = !hasLetterColumns && colIndex === 0
-                      const isLastCellInRow = colIndex === row.length - 1
-                      const cellValue = tableInputs[tableIndex]?.[rowIndex]?.[colIndex]
-                      const cellReadOnly = readOnly || Boolean(isCellReadOnly?.({
-                        table,
-                        tableIndex,
-                        rowIndex,
-                        colIndex,
-                        cellValue,
-                      }))
-                      if (renderCell) {
-                        return renderCell({
-                          tableIndex,
-                          rowIndex,
-                          colIndex,
-                          cellValue,
-                          isHighlighted: withSelectors && (isMainOp || colMatch || (allowRowSelection && rowMatch)),
-                          cellSx: compactCellSx,
-                        })
-                      }
-                      return (
-                        <TableCell
-                          key={`cell-${tableIndex}-${rowIndex}-${colIndex}`}
-                          className={hasLetterColumns && tableIndex === 0 && colIndex === 0 ? 'tt-cell tt-statement-start' : 'tt-cell'}
-                          align="center"
-                          data-tt-highlight={withSelectors && !isMainOp && (colMatch || (allowRowSelection && rowMatch)) ? 'true' : undefined}
-                          sx={
-                            withSelectors && isMainOp
-                              ? { ...compactCellSx, ...highlightStyle }
-                              : withSelectors && (colMatch || (allowRowSelection && rowMatch))
-                                ? { ...compactCellSx, ...highlightStyle }
-                                : compactCellSx
-                          }
-                          style={cellBorderStyle(
-                            withSelectors && isMainOp ? mainOpBorderStyle({ bottom: rowIndex === table.rows.length - 1 }) : undefined,
-                            isWitnessRowActive ? witnessRowBorderStyle({ left: isFirstCellInRow, right: isLastCellInRow }) : undefined
-                          )}
-                        >
-                          <TruthValueButton
-                            value={cellValue}
-                            onChange={(token) => onCellChange?.(tableIndex, rowIndex, colIndex, token)}
-                            ariaLabel={getCellAriaLabel(table, rowIndex, colIndex)}
-                            accent={false}
-                            readOnly={cellReadOnly}
-                            toggleValues={toggleValues}
-                          />
-                        </TableCell>
-                      )
-                    })}
+                    {row.map((_, colIndex) => renderAnswerCell(table, tableIndex, rowIndex, colIndex, {
+                      rowMatch,
+                      isWitnessRowActive,
+                      isFirstCellInRow: !hasLetterColumns && colIndex === 0,
+                      isLastCellInRow: colIndex === row.length - 1,
+                      isLastRow: rowIndex === table.rows.length - 1,
+                      key: `cell-${tableIndex}-${rowIndex}-${colIndex}`,
+                      className: hasLetterColumns && tableIndex === 0 && colIndex === 0 ? 'tt-cell tt-statement-start' : 'tt-cell',
+                    }))}
                     {allowRowSelection && (
                       <TableCell className="tt-row-selector-cell" align="center" sx={{ ...selectorLaneSx, pl: 0.75, pr: 0, pt: 0.25, pb: 0.25, verticalAlign: 'middle', border: 'none' }}>
                         {renderRowSelectorCell(rowIndex)}

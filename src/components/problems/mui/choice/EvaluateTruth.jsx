@@ -1,124 +1,51 @@
-import { useState, useEffect, useId, useRef } from 'react'
+import { useState, useEffect, useId } from 'react'
 import { FormControl, FormControlLabel, Radio, RadioGroup } from '@mui/material'
-import ProblemSetButtons from '../frame/ProblemSetButtons.jsx'
-import InstructorQuestionEditor from '../../InstructorQuestionEditor.jsx'
 import ProblemFrame, { choiceLabelSx, choiceLabelWithGapSx } from '../frame/ProblemFrame.jsx'
 import { useProblemChecker } from '../../../../hooks/useProblemChecker.js'
-import SolutionReveal from '../../SolutionReveal.jsx'
 
-export default function EvaluateTruth({
-  problem,
-  proof,
-  answer,
-  onStateChange,
-  onComplete,
-  savedState,
-  assignmentQuestionId,
-  attemptLimit,
-  readOnly = false,
-  hideActions = false,
-  isAssignmentLocked = false,
-  isInstructorView = false,
-  onQuestionSaved,
-  problemLabel,
-  logicSystem,
-}) {
-  const editorRef = useRef(null)
-  const openEdit = () => editorRef.current?.open?.()
+const TruthChoices = ({ value, onChange, name, disabled }) => (
+  <FormControl component="fieldset" sx={{ width: '100%' }}>
+    <RadioGroup value={value} onChange={onChange} name={name}>
+      <FormControlLabel value="true" control={<Radio disabled={disabled} />} label="True" sx={onChange ? choiceLabelWithGapSx : undefined} />
+      <FormControlLabel value="false" control={<Radio disabled={disabled} />} label="False" sx={onChange ? choiceLabelSx : undefined} />
+    </RadioGroup>
+  </FormControl>
+)
+
+export default function EvaluateTruth({ proof, savedState, onStateChange }) {
+  const problem = proof.evaluateTruth || proof.description || ''
+  const answer = proof.answer
   const prompt = typeof problem === 'string' ? problem : (problem?.prompt || '')
-  const [selectedValue, setSelectedValue] = useState(
-    savedState?.ans !== undefined ? (savedState.ans ? 'true' : 'false') : ''
-  )
+  const toValue = (ans) => (ans === undefined ? '' : ans ? 'true' : 'false')
+  const [selectedValue, setSelectedValue] = useState(toValue(savedState?.ans))
   const baseId = useId()
-  const groupName = assignmentQuestionId
-    ? `evaluate-truth-${assignmentQuestionId}`
-    : `evaluate-truth-${baseId}`
-  
-  const { status, message, isChecking, handleCheck, handleStartOver, setStatus, setMessage, attemptCount, maxAttempts, isLocked } = useProblemChecker({
+  const groupName = `evaluate-truth-${proof.questionId ?? baseId}`
+
+  const checker = useProblemChecker({
     answer,
-    problemType: 'evaluate-truth',
     question: problem,
     getAnswer: () => selectedValue === 'true',
-    onComplete,
-    isDisabled: () => selectedValue === '',
-    resetInput: () => setSelectedValue(''),
+    isIncomplete: selectedValue === '',
+    reset: () => setSelectedValue(''),
     onStateChange,
-    assignmentQuestionId,
-    attemptLimit,
-    initialAttemptCount: savedState?.attemptCount ?? 0,
+    hasSolution: typeof answer === 'boolean',
   })
-  const showSolution = isLocked && status !== 'correct' && typeof answer === 'boolean'
 
-  useEffect(() => {
-    if (savedState?.ans === undefined) {
-      setSelectedValue('')
-      return
-    }
-    setSelectedValue(savedState.ans ? 'true' : 'false')
-  }, [savedState?.ans])
+  useEffect(() => setSelectedValue(toValue(savedState?.ans)), [savedState?.ans])
 
   const handleChange = (event) => {
-    if (readOnly) return
-    const nextValue = event.target.value
-    setSelectedValue(nextValue)
-    onStateChange?.({ ans: nextValue === 'true' })
-    setStatus('unanswered')
-    setMessage('')
+    setSelectedValue(event.target.value)
+    onStateChange?.({ ans: event.target.value === 'true' })
+    checker.dismiss()
   }
 
   return (
     <ProblemFrame
-      problemLabel={problemLabel}
+      checker={checker}
       prompt={prompt}
-      isInstructorView={isInstructorView && !!proof}
-      onEditQuestion={proof ? openEdit : undefined}
-      status={status}
-      message={message}
-      onCloseStatus={() => setMessage('')}
-      actionNode={!hideActions ? (
-        <ProblemSetButtons
-          onCheck={handleCheck}
-          onStartOver={handleStartOver}
-          isChecking={isChecking}
-          isDisabled={selectedValue === '' || isLocked || isAssignmentLocked}
-          align="flex-start"
-          attemptCount={attemptCount}
-          attemptLimit={maxAttempts}
-          isInstructorView={isInstructorView}
-        />
-      ) : null}
-      editorNode={isInstructorView && proof ? (
-        <InstructorQuestionEditor ref={editorRef} proof={proof} isInstructorView onSaved={onQuestionSaved} trigger="none" logicSystem={logicSystem} />
-      ) : null}
+      solution={<TruthChoices value={answer ? 'true' : 'false'} name={`${groupName}-reveal`} disabled />}
     >
-      <FormControl component="fieldset" sx={{ width: '100%' }}>
-        <RadioGroup
-          value={selectedValue}
-          onChange={handleChange}
-          name={groupName}
-        >
-          <FormControlLabel
-            value="true"
-            control={<Radio disabled={readOnly} />}
-            label="True"
-            sx={choiceLabelWithGapSx}
-          />
-          <FormControlLabel
-            value="false"
-            control={<Radio disabled={readOnly} />}
-            label="False"
-            sx={choiceLabelSx}
-          />
-        </RadioGroup>
-      </FormControl>
-      <SolutionReveal show={showSolution}>
-        <FormControl component="fieldset" sx={{ width: '100%' }}>
-          <RadioGroup value={answer ? 'true' : 'false'} name={`${groupName}-reveal`}>
-            <FormControlLabel value="true" control={<Radio disabled />} label="True" />
-            <FormControlLabel value="false" control={<Radio disabled />} label="False" />
-          </RadioGroup>
-        </FormControl>
-      </SolutionReveal>
+      <TruthChoices value={selectedValue} onChange={handleChange} name={groupName} />
     </ProblemFrame>
   )
 }

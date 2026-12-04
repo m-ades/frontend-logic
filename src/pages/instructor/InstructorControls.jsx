@@ -1,6 +1,5 @@
 import { useState } from "react";
-import { Box, Typography, Button, Alert } from "@mui/material";
-import { Save } from "lucide-react";
+import { Box, Typography, Alert } from "@mui/material";
 import CourseInfoSection from "../../components/ui/instructorControls/CourseInfoSection";
 import GradingScaleSection from "../../components/ui/instructorControls/GradingScaleSection";
 import LatePolicySection from "../../components/ui/instructorControls/LatePolicySection";
@@ -30,12 +29,6 @@ export default function InstructorControls() {
     setTimeout(() => setShowSuccess(false), 3000);
   };
 
-  const handleSaveAll = async () => {
-    // This would combine all settings if needed
-    // For now, each section saves independently
-    setShowSuccess(true);
-    setTimeout(() => setShowSuccess(false), 3000);
-  };
 
   if (!activeCourse) {
     return (

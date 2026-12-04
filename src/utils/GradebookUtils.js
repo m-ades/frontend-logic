@@ -1,3 +1,4 @@
+import { getLetterGrade } from "./gradingUtils.js";
 import { numberOrNull, formatNumber } from "./numberUtils.js";
 
 export function excludeNonStudents(people) {
@@ -23,17 +24,6 @@ export function getStudentAverage(student) {
   if (student?.average === null) return null;
   if (student?.average === undefined) return calculateAverage(student?.grades || {});
   return numberOrNull(student.average);
-}
-
-// classifies the unrounded grade and returns a dash for missing or invalid values
-export function getLetterGrade(grade) {
-  grade = numberOrNull(grade);
-  if (grade === null || grade === undefined || Number.isNaN(grade)) return "—";
-  if (grade >= 90) return "A";
-  if (grade >= 80) return "B";
-  if (grade >= 70) return "C";
-  if (grade >= 60) return "D";
-  return "F";
 }
 
 // Filter students based on search and grade criteria

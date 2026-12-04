@@ -1,3 +1,4 @@
+import { getGradeColorVariant } from '../../../utils/gradingUtils.js';
 import { formatNumber } from "../../../utils/numberUtils.js";
 import {
   Box,
@@ -14,14 +15,6 @@ import {
   alpha,
 } from "@mui/material";
 import { Users, CheckCircle, Eye, Clock } from "lucide-react";
-
-function getGradeColor(grade) {
-  if (grade >= 90) return "success";
-  if (grade >= 80) return "info";
-  if (grade >= 70) return "warning";
-  if (grade >= 60) return "default";
-  return "error";
-}
 
 // submitted rows call on view with the student and stay disabled without a handler
 export default function StudentSubmissionsTable({ students, onView }) {
@@ -116,7 +109,7 @@ export default function StudentSubmissionsTable({ students, onView }) {
                     <Chip
                       size="small"
                       label={student.letterGrade}
-                      color={getGradeColor(student.grade)}
+                      color={getGradeColorVariant(student.grade)}
                       sx={{ fontWeight: 600, minWidth: 40 }}
                     />
                   ) : (

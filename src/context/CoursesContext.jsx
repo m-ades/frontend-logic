@@ -47,7 +47,7 @@ const readStoredActiveCourseId = (userId) => {
     const raw = window.localStorage.getItem(activeCourseStorageKey(userId));
     const id = Number(raw);
     return Number.isFinite(id) ? id : null;
-  } catch (error) {
+  } catch {
     return null;
   }
 };
@@ -56,7 +56,7 @@ const writeStoredActiveCourseId = (userId, courseId) => {
   if (typeof window === "undefined" || !userId) return;
   try {
     window.localStorage.setItem(activeCourseStorageKey(userId), String(courseId));
-  } catch (error) {
+  } catch {
     // ignore storage errors
   }
 };
@@ -597,6 +597,16 @@ export function setGradebook(dispatch, courseId, gradebook) {
   dispatch({ type: "SET_GRADEBOOK", courseId, payload: gradebook });
 }
 
+// roster changes store the gradebook and the student count it implies
+function setRosterGradebook(dispatch, courseId, gradebook) {
+  setGradebook(dispatch, courseId, gradebook);
+  dispatch({
+    type: "UPDATE_COURSE_SETTINGS",
+    courseId,
+    payload: { studentCount: excludeNonStudents(gradebook).length },
+  });
+}
+
 export function updateCourseName(dispatch, courseId, name) {
   dispatch({ type: "UPDATE_COURSE_NAME", courseId, payload: name });
 }
@@ -818,18 +828,7 @@ export async function addStudentToCourse(dispatch, courseId, studentData) {
       ? currentGradebook
       : [...currentGradebook, newStudent];
 
-    dispatch({
-      type: "SET_GRADEBOOK",
-      courseId,
-      payload: updatedGradebook,
-    });
-
-    // Update student count in course
-    dispatch({
-      type: "UPDATE_COURSE_SETTINGS",
-      courseId,
-      payload: { studentCount: excludeNonStudents(updatedGradebook).length },
-    });
+    setRosterGradebook(dispatch, courseId, updatedGradebook);
 
     dispatch({ type: "SET_LOADING", payload: false });
   } catch (error) {
@@ -849,18 +848,7 @@ export async function removeStudentFromCourse(dispatch, courseId, studentId) {
     const currentGradebook = await fetchCourseGradebook(courseId);
     const updatedGradebook = currentGradebook.filter((s) => s.id !== studentId);
 
-    dispatch({
-      type: "SET_GRADEBOOK",
-      courseId,
-      payload: updatedGradebook,
-    });
-
-    // Update student count in course
-    dispatch({
-      type: "UPDATE_COURSE_SETTINGS",
-      courseId,
-      payload: { studentCount: excludeNonStudents(updatedGradebook).length },
-    });
+    setRosterGradebook(dispatch, courseId, updatedGradebook);
 
     dispatch({ type: "SET_LOADING", payload: false });
   } catch (error) {
@@ -884,11 +872,7 @@ export async function updateStudentInCourse(
       s.id === studentId ? { ...s, ...updates } : s
     );
 
-    dispatch({
-      type: "SET_GRADEBOOK",
-      courseId,
-      payload: updatedGradebook,
-    });
+    setGradebook(dispatch, courseId, updatedGradebook);
 
     dispatch({ type: "SET_LOADING", payload: false });
   } catch (error) {

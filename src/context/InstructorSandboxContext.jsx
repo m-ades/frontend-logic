@@ -1,3 +1,4 @@
+import { withQuestionProgress } from './sandboxProgress.js'
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import {
   INSTRUCTOR_SANDBOX_COURSE,
@@ -49,11 +50,6 @@ const addDaysToIso = (isoString, days) => {
   const date = new Date(isoString)
   date.setDate(date.getDate() + days)
   return date.toISOString()
-}
-
-const numericTimestamp = (value) => {
-  const parsed = Number(value)
-  return Number.isFinite(parsed) ? parsed : null
 }
 
 const cloneItems = (items = []) => items.map((item) => ({
@@ -167,13 +163,6 @@ const makeStudentRecord = (id, username, role = 'student') => ({
   attemptCounts: {},
   practices: {},
 })
-
-const normalizeQuestionState = (value) => {
-  if (value && typeof value === 'object' && !Array.isArray(value)) {
-    return value
-  }
-  return { ans: value }
-}
 
 export function InstructorSandboxProvider({ children }) {
   const [state, setState] = useState(readStoredState)
@@ -923,43 +912,11 @@ export function InstructorSandboxProvider({ children }) {
   }
 
   const updateQuestionState = (questionId, nextState) => {
-    setState((prev) => ({
-      ...prev,
-      questionStates: {
-        ...prev.questionStates,
-        [questionId]: (() => {
-          const now = Date.now()
-          const previous = normalizeQuestionState(prev.questionStates?.[questionId] || {})
-          const incoming = normalizeQuestionState(nextState)
-          return {
-            ...previous,
-            ...incoming,
-            startedAt: previous.startedAt ?? now,
-            lastTouchedAt: now,
-          }
-        })(),
-      },
-    }))
+    setState((prev) => withQuestionProgress(prev, questionId, nextState))
   }
 
   const markQuestionComplete = (questionId) => {
-    setState((prev) => {
-      const next = new Set(prev.completedQuestionIds || [])
-      next.add(questionId)
-      return {
-        ...prev,
-        completedQuestionIds: Array.from(next),
-        questionStates: {
-          ...prev.questionStates,
-          [questionId]: {
-            ...normalizeQuestionState(prev.questionStates?.[questionId] || {}),
-            startedAt: prev.questionStates?.[questionId]?.startedAt ?? Date.now(),
-            completedAt: prev.questionStates?.[questionId]?.completedAt ?? Date.now(),
-            lastTouchedAt: Date.now(),
-          },
-        },
-      }
-    })
+    setState((prev) => withQuestionProgress(prev, questionId, undefined, { complete: true }))
   }
 
   const resetDemo = () => {

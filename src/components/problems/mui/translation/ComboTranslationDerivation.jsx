@@ -1,9 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Alert, Box, Typography } from '@mui/material'
-import InstructorQuestionEditor from '../../InstructorQuestionEditor.jsx'
-import SolutionReveal from '../../SolutionReveal.jsx'
 import ProblemFrame from '../frame/ProblemFrame.jsx'
-import ProblemSetButtons from '../frame/ProblemSetButtons.jsx'
 import FormulaField from '../inputs/FormulaField.jsx'
 import SymbolButtonRow from '../../../ui/logic-engine/SymbolButtonRow.jsx'
 import { SLASH_SEPARATOR_BUTTONS } from '../../../ui/logic-engine/symbolButtons.js'
@@ -17,7 +14,7 @@ import {
   normalizeIndexedSymbols,
 } from '../../../../lib/indexedSymbols.js'
 import {
-  ST_PREDICATE_VARIABLES,
+  PREDICATE_VARIABLES,
   getConstantLettersFromKey,
   getFormulaKeyboardConfig,
   getPredicateLettersFromKey,
@@ -29,7 +26,7 @@ import useIsPhone from '../../../../hooks/useIsPhone.js'
 import {
   formatArgumentLine,
   getExpectedArgument,
-  isWellformedArgument,
+  parseArgumentStatus,
   unwrapAnswer,
 } from './argumentAnswer.js'
 
@@ -73,7 +70,7 @@ function getArgumentKeyboardConfig(
     const constantLetters = isPredicate
       ? (constantsFromKey.length > 0 ? constantsFromKey : [])
       : []
-    const variableLetters = isPredicate ? ST_PREDICATE_VARIABLES : []
+    const variableLetters = isPredicate ? PREDICATE_VARIABLES : []
     return isPredicate
       ? {
           isPredicateMode: true,
@@ -115,22 +112,9 @@ function hasStartedDerivation(derivationState) {
   return hasContent(targets)
 }
 
-export default function ComboTranslationDerivation({
-  proof,
-  onStateChange,
-  onComplete,
-  savedState,
-  assignmentQuestionId,
-  attemptLimit,
-  isAssignmentLocked = false,
-  isInstructorView = false,
-  onQuestionSaved,
-  problemLabel,
-  logicSystem,
-}) {
+export default function ComboTranslationDerivation({ proof, savedState, onStateChange }) {
+  const { logicSystem } = proof
   const isPhone = useIsPhone()
-  const editorRef = useRef(null)
-  const openEdit = () => editorRef.current?.open?.()
   const notation = getNotation(logicSystem)
   const symbols = getSymbols(logicSystem)
   const allowIndexedSymbols = notation === 'calgary'
@@ -191,19 +175,10 @@ export default function ComboTranslationDerivation({
     })
   }
 
-  const parseStatus = useMemo(() => {
-    if (!argumentLine) {
-      return { ok: false, reason: '', parsed: null }
-    }
-    const parsed = parseArgumentLine(argumentLine)
-    if (parsed.error) {
-      return { ok: false, reason: parsed.error, parsed: null }
-    }
-    if (!isWellformedArgument(parsed, Formula)) {
-      return { ok: false, reason: 'Fix the argument line before starting the derivation.', parsed: null }
-    }
-    return { ok: true, reason: '', parsed }
-  }, [Formula, argumentLine])
+  const parseStatus = useMemo(
+    () => parseArgumentStatus(argumentLine, Formula, 'Fix the argument line before starting the derivation.'),
+    [Formula, argumentLine]
+  )
 
   const argumentKeyboardConfig = useMemo(
     () => getArgumentKeyboardConfig(
@@ -230,32 +205,24 @@ export default function ComboTranslationDerivation({
     [derivationState]
   )
 
-  const resetInputs = () => {
-    setArgumentLine('')
-    setDerivationState(null)
-    updateState({ argumentLine: '', derivationState: null })
-  }
-
-  const { status, message, isChecking, handleCheck, handleStartOver, setMessage, attemptCount, maxAttempts, isLocked } =
-    useProblemChecker({
-      answer,
-      problemType: 'combo-translation-derivation',
-      question: snapshot,
-      options: proof?.options ?? snapshot?.options,
-      getAnswer: () => ({
-        argumentLine,
-        proof: normalizeProof(derivationState),
-        derivationState: derivationState ?? undefined,
-      }),
-      onComplete,
-      isDisabled: () => !parseStatus.ok,
-      resetInput: resetInputs,
-      onStateChange: updateState,
-      assignmentQuestionId,
-      attemptLimit,
-      initialAttemptCount: savedState?.attemptCount ?? 0,
-    })
-  const showSolution = isLocked && status !== 'correct' && Boolean(answerArgumentLine)
+  const checker = useProblemChecker({
+    answer,
+    question: snapshot,
+    options: proof?.options ?? snapshot?.options,
+    getAnswer: () => ({
+      argumentLine,
+      proof: normalizeProof(derivationState),
+      derivationState: derivationState ?? undefined,
+    }),
+    isIncomplete: !parseStatus.ok || !hasStartedDerivationLine,
+    reset: () => {
+      setArgumentLine('')
+      setDerivationState(null)
+      return { argumentLine: '', derivationState: null }
+    },
+    onStateChange: updateState,
+    hasSolution: Boolean(answerArgumentLine),
+  })
 
   const handleArgumentChange = (value) => {
     setArgumentLine(value)
@@ -274,30 +241,20 @@ export default function ComboTranslationDerivation({
 
   return (
     <ProblemFrame
+      checker={checker}
       expandForContent
-      problemLabel={problemLabel}
       prompt={promptText}
       promptSx={{ whiteSpace: 'pre-line' }}
-      isInstructorView={isInstructorView && Boolean(proof)}
-      onEditQuestion={openEdit}
-      status={status}
-      message={message}
-      onCloseStatus={() => setMessage('')}
-      actionNode={
-        <ProblemSetButtons
-          onCheck={handleCheck}
-          onStartOver={handleStartOver}
-          isChecking={isChecking}
-          isDisabled={!parseStatus.ok || isLocked || isAssignmentLocked || !hasStartedDerivationLine}
-          align="flex-start"
-          attemptCount={attemptCount}
-          attemptLimit={maxAttempts}
-          isInstructorView={isInstructorView}
-        />
+      solution={
+        <>
+          <Typography variant="body2" sx={{ mb: 1, fontWeight: 600 }}>
+            Argument line
+          </Typography>
+          <Typography component="div" sx={{ fontFamily: 'var(--app-font-mono)', fontSize: '1rem' }}>
+            {answerArgumentLine}
+          </Typography>
+        </>
       }
-      editorNode={isInstructorView && proof ? (
-        <InstructorQuestionEditor ref={editorRef} proof={proof} isInstructorView onSaved={onQuestionSaved} trigger="none" logicSystem={logicSystem} />
-      ) : null}
     >
       <Typography variant="body2" color="text.secondary">
         Enter the argument as a single line, then build a derivation for it.
@@ -342,20 +299,9 @@ export default function ComboTranslationDerivation({
           proof={derivationProof}
           savedState={derivationState}
           onStateChange={handleDerivationChange}
-          onProofComplete={() => {}}
-          isAssignmentLocked={isAssignmentLocked}
           hideActions
-          logicSystem={logicSystem}
         />
       )}
-      <SolutionReveal show={showSolution}>
-        <Typography variant="body2" sx={{ mb: 1, fontWeight: 600 }}>
-          Argument line
-        </Typography>
-        <Typography component="div" sx={{ fontFamily: 'var(--app-font-mono)', fontSize: '1rem' }}>
-          {answerArgumentLine}
-        </Typography>
-      </SolutionReveal>
     </ProblemFrame>
   )
 }

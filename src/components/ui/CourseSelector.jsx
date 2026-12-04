@@ -69,6 +69,90 @@ export default function CourseSelector({ isSidebarOpened }) {
     if (isPlainLinkClick(event)) handleClose();
   };
 
+  const courseItemSx = (isPast) => ({
+    py: 1.5,
+    ...(isPast && { opacity: 0.7 }),
+    "&.Mui-selected": {
+      backgroundColor: "action.selected",
+      ...(isPast && { opacity: 1 }),
+      "&:hover": {
+        backgroundColor: "action.hover",
+      },
+    },
+    ...(isPast && { "&:hover": { opacity: 1 } }),
+  });
+
+  // current and past courses list the same way, past ones dimmed below a divider
+  const courseSection = (title, sectionCourses, isPast) => sectionCourses.length > 0 && (
+    <>
+      {isPast && <Divider sx={{ my: 1 }} />}
+      <Typography
+        variant="overline"
+        sx={{
+          px: 2,
+          pt: isPast ? 1 : 1.5,
+          pb: 0.5,
+          fontSize: "1rem",
+          fontWeight: 600,
+          color: "text.secondary",
+          display: "block",
+        }}
+      >
+        {title}
+      </Typography>
+      {sectionCourses.map((course) => (
+        <MenuItem
+          key={course.id}
+          onClick={() => handleSelectCourse(course.id)}
+          selected={course.id === activeCourseId}
+          sx={courseItemSx(isPast)}
+        >
+          <ListItemIcon>
+            {course.id === activeCourseId ? (
+              <CheckCircleIcon
+                sx={{ fontSize: 18, color: course.color }}
+              />
+            ) : (
+              <CircleIcon sx={{ fontSize: 12, color: course.color }} />
+            )}
+          </ListItemIcon>
+          <ListItemText
+            primary={course.code}
+            secondary={course.semester}
+            slotProps={{
+              primary: {
+                fontSize: "1rem",
+                fontWeight: course.id === activeCourseId ? 600 : 400,
+              },
+              secondary: { fontSize: "1rem" },
+            }}
+          />
+        </MenuItem>
+      ))}
+    </>
+  );
+
+  // both sidebar widths open the same menu from their own trigger
+  const courseMenu = (placement, firstItem = null) => (
+    <Menu
+      anchorEl={anchorEl}
+      open={Boolean(anchorEl)}
+      onClose={handleClose}
+      {...placement}
+    >
+      {firstItem}
+      {courseSection("Current Courses", currentCourses, false)}
+      {courseSection("Past Courses", pastCourses, true)}
+      {courseList.length === 0 && (
+        <Box sx={{ px: 2, py: 3, textAlign: "center" }}>
+          <Typography color="text.secondary" sx={{ fontSize: "1rem" }}>
+            No courses available
+          </Typography>
+        </Box>
+      )}
+    </Menu>
+  );
+
   // Collapsed sidebar view (icon only)
   if (!isSidebarOpened) {
     return (
@@ -107,21 +191,12 @@ export default function CourseSelector({ isSidebarOpened }) {
           </Box>
         </Tooltip>
 
-        <Menu
-          anchorEl={anchorEl}
-          open={Boolean(anchorEl)}
-          onClose={handleClose}
-          anchorOrigin={{ vertical: "top", horizontal: "right" }}
-          transformOrigin={{ vertical: "top", horizontal: "left" }}
-          slotProps={{
-            paper: {
-              sx: {
-                minWidth: 280,
-                maxWidth: 320,
-              },
-            },
-          }}
-        >
+        {courseMenu(
+          {
+            anchorOrigin: { vertical: "top", horizontal: "right" },
+            transformOrigin: { vertical: "top", horizontal: "left" },
+            slotProps: { paper: { sx: { minWidth: 280, maxWidth: 320 } } },
+          },
           <MenuItem
             component={RouterLink}
             to={coursesPath}
@@ -137,133 +212,7 @@ export default function CourseSelector({ isSidebarOpened }) {
             </ListItemIcon>
             <ListItemText>View All Courses</ListItemText>
           </MenuItem>
-
-          {currentCourses.length > 0 && (
-            <>
-              <Typography
-                variant="overline"
-                sx={{
-                  px: 2,
-                  pt: 1.5,
-                  pb: 0.5,
-                  fontSize: "1rem",
-                  fontWeight: 600,
-                  color: "text.secondary",
-                  display: "block",
-                }}
-              >
-                Current Courses
-              </Typography>
-              {currentCourses.map((course) => (
-                <MenuItem
-                  key={course.id}
-                  onClick={() => handleSelectCourse(course.id)}
-                  selected={course.id === activeCourseId}
-                  sx={{
-                    py: 1.5,
-                    "&.Mui-selected": {
-                      backgroundColor: "action.selected",
-                      "&:hover": {
-                        backgroundColor: "action.hover",
-                      },
-                    },
-                  }}
-                >
-                  <ListItemIcon>
-                    {course.id === activeCourseId ? (
-                      <CheckCircleIcon
-                        sx={{ fontSize: 18, color: course.color }}
-                      />
-                    ) : (
-                      <CircleIcon sx={{ fontSize: 12, color: course.color }} />
-                    )}
-                  </ListItemIcon>
-                  <ListItemText
-                    primary={course.code}
-                    secondary={course.semester}
-                    slotProps={{
-                      primary: {
-                        fontSize: "1rem",
-                        fontWeight: course.id === activeCourseId ? 600 : 400,
-                      },
-                      secondary: { fontSize: "1rem" },
-                    }}
-                  />
-                </MenuItem>
-              ))}
-            </>
-          )}
-
-          {pastCourses.length > 0 && (
-            <>
-              <Divider sx={{ my: 1 }} />
-              <Typography
-                variant="overline"
-                sx={{
-                  px: 2,
-                  pt: 1,
-                  pb: 0.5,
-                  fontSize: "1rem",
-                  fontWeight: 600,
-                  color: "text.secondary",
-                  display: "block",
-                }}
-              >
-                Past Courses
-              </Typography>
-              {pastCourses.map((course) => (
-                <MenuItem
-                  key={course.id}
-                  onClick={() => handleSelectCourse(course.id)}
-                  selected={course.id === activeCourseId}
-                  sx={{
-                    py: 1.5,
-                    opacity: 0.7,
-                    "&.Mui-selected": {
-                      backgroundColor: "action.selected",
-                      opacity: 1,
-                      "&:hover": {
-                        backgroundColor: "action.hover",
-                      },
-                    },
-                    "&:hover": {
-                      opacity: 1,
-                    },
-                  }}
-                >
-                  <ListItemIcon>
-                    {course.id === activeCourseId ? (
-                      <CheckCircleIcon
-                        sx={{ fontSize: 18, color: course.color }}
-                      />
-                    ) : (
-                      <CircleIcon sx={{ fontSize: 12, color: course.color }} />
-                    )}
-                  </ListItemIcon>
-                  <ListItemText
-                    primary={course.code}
-                    secondary={course.semester}
-                    slotProps={{
-                      primary: {
-                        fontSize: "1rem",
-                        fontWeight: course.id === activeCourseId ? 600 : 400,
-                      },
-                      secondary: { fontSize: "1rem" },
-                    }}
-                  />
-                </MenuItem>
-              ))}
-            </>
-          )}
-
-          {courseList.length === 0 && (
-            <Box sx={{ px: 2, py: 3, textAlign: "center" }}>
-              <Typography color="text.secondary" sx={{ fontSize: "1rem" }}>
-                No courses available
-              </Typography>
-            </Box>
-          )}
-        </Menu>
+        )}
       </Box>
     );
   }
@@ -375,149 +324,11 @@ export default function CourseSelector({ isSidebarOpened }) {
         View All Courses
       </Button>
 
-      {/* Course selection menu */}
-      <Menu
-        anchorEl={anchorEl}
-        open={Boolean(anchorEl)}
-        onClose={handleClose}
-        anchorOrigin={{ vertical: "bottom", horizontal: "left" }}
-        transformOrigin={{ vertical: "top", horizontal: "left" }}
-        slotProps={{
-          paper: {
-            sx: {
-              minWidth: 280,
-              maxWidth: 320,
-              mt: 0.5,
-            },
-          },
-        }}
-      >
-        {currentCourses.length > 0 && (
-          <>
-            <Typography
-              variant="overline"
-              sx={{
-                px: 2,
-                pt: 1.5,
-                pb: 0.5,
-                fontSize: "1rem",
-                fontWeight: 600,
-                color: "text.secondary",
-                display: "block",
-              }}
-            >
-              Current Courses
-            </Typography>
-            {currentCourses.map((course) => (
-              <MenuItem
-                key={course.id}
-                onClick={() => handleSelectCourse(course.id)}
-                selected={course.id === activeCourseId}
-                sx={{
-                  py: 1.5,
-                  "&.Mui-selected": {
-                    backgroundColor: "action.selected",
-                    "&:hover": {
-                      backgroundColor: "action.hover",
-                    },
-                  },
-                }}
-              >
-                <ListItemIcon>
-                  {course.id === activeCourseId ? (
-                    <CheckCircleIcon
-                      sx={{ fontSize: 18, color: course.color }}
-                    />
-                  ) : (
-                    <CircleIcon sx={{ fontSize: 12, color: course.color }} />
-                  )}
-                </ListItemIcon>
-                <ListItemText
-                  primary={course.code}
-                  secondary={course.semester}
-                  slotProps={{
-                    primary: {
-                      fontSize: "1rem",
-                      fontWeight: course.id === activeCourseId ? 600 : 400,
-                    },
-                    secondary: { fontSize: "1rem" },
-                  }}
-                />
-              </MenuItem>
-            ))}
-          </>
-        )}
-
-        {pastCourses.length > 0 && (
-          <>
-            <Divider sx={{ my: 1 }} />
-            <Typography
-              variant="overline"
-              sx={{
-                px: 2,
-                pt: 1,
-                pb: 0.5,
-                fontSize: "1rem",
-                fontWeight: 600,
-                color: "text.secondary",
-                display: "block",
-              }}
-            >
-              Past Courses
-            </Typography>
-            {pastCourses.map((course) => (
-              <MenuItem
-                key={course.id}
-                onClick={() => handleSelectCourse(course.id)}
-                selected={course.id === activeCourseId}
-                sx={{
-                  py: 1.5,
-                  opacity: 0.7,
-                  "&.Mui-selected": {
-                    backgroundColor: "action.selected",
-                    opacity: 1,
-                    "&:hover": {
-                      backgroundColor: "action.hover",
-                    },
-                  },
-                  "&:hover": {
-                    opacity: 1,
-                  },
-                }}
-              >
-                <ListItemIcon>
-                  {course.id === activeCourseId ? (
-                    <CheckCircleIcon
-                      sx={{ fontSize: 18, color: course.color }}
-                    />
-                  ) : (
-                    <CircleIcon sx={{ fontSize: 12, color: course.color }} />
-                  )}
-                </ListItemIcon>
-                <ListItemText
-                  primary={course.code}
-                  secondary={course.semester}
-                  slotProps={{
-                    primary: {
-                      fontSize: "1rem",
-                      fontWeight: course.id === activeCourseId ? 600 : 400,
-                    },
-                    secondary: { fontSize: "1rem" },
-                  }}
-                />
-              </MenuItem>
-            ))}
-          </>
-        )}
-
-          {courseList.length === 0 && (
-            <Box sx={{ px: 2, py: 3, textAlign: "center" }}>
-              <Typography color="text.secondary" sx={{ fontSize: "1rem" }}>
-                No courses available
-            </Typography>
-          </Box>
-        )}
-      </Menu>
+      {courseMenu({
+        anchorOrigin: { vertical: "bottom", horizontal: "left" },
+        transformOrigin: { vertical: "top", horizontal: "left" },
+        slotProps: { paper: { sx: { minWidth: 280, maxWidth: 320, mt: 0.5 } } },
+      })}
     </Box>
   );
 }

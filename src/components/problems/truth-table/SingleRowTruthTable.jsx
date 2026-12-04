@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, useRef } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   Box,
   FormControl,
@@ -8,19 +8,17 @@ import {
   RadioGroup,
   Typography,
 } from '@mui/material'
-import InstructorQuestionEditor from '../InstructorQuestionEditor.jsx'
 import getFormulaClass from '@logic-app/logic-engine/symbolic/formula.js'
 import getSyntax from '@logic-app/logic-engine/symbolic/libsyntax.js'
 import { evaluateWithTokens } from '@logic-app/logic-engine/symbolic/libsemantics.js'
 import { getTokenSpeechLabel } from '../../ui/logic-engine/LogicSymbol.jsx'
-import ProblemSetButtons from '../mui/frame/ProblemSetButtons.jsx'
 import ProblemFrame from '../mui/frame/ProblemFrame.jsx'
 import TruthTableFeedback from './TruthTableFeedback.jsx'
 import TruthTableGrid from './TruthTableGrid.jsx'
-import TruthTableSection from './TruthTableSection.jsx'
 import { buildAlignedTruthTableHeader, isAtomicTruthTableToken } from './truthTableUi.js'
 import { useProblemChecker } from '../../../hooks/useProblemChecker.js'
-import { rowsEqual, clearDebounce, scheduleDebouncedChange } from '../../../utils/tablePerf.js'
+import { rowsEqual } from '../../../utils/tablePerf.js'
+import { useDraftSave } from '../../../hooks/useDraftSave.js'
 import { getNotation } from '../../../lib/logicSystems.js'
 
 const toSymbol = (value) => {
@@ -29,24 +27,23 @@ const toSymbol = (value) => {
   return ''
 }
 
-export default function SingleRowTruthTable({
-  problem,
-  proof,
-  onStateChange,
-  onComplete,
-  savedState,
-  assignmentQuestionId,
-  attemptLimit,
-  readOnly = false,
-  hideActions = false,
-  isAssignmentLocked = false,
-  isInstructorView = false,
-  onQuestionSaved,
-  problemLabel,
-  logicSystem,
-}) {
-  const editorRef = useRef(null)
-  const openEdit = () => editorRef.current?.open?.()
+const CompoundChoice = ({ value, onChange, name, disabled }) => (
+  <FormControl component="fieldset" variant="standard" sx={{ width: '100%' }}>
+    <FormLabel component="legend">Truth value of compound statement</FormLabel>
+    <RadioGroup value={value} onChange={onChange} name={name}>
+      <FormControlLabel value="T" control={<Radio disabled={disabled} />} label="True" />
+      <FormControlLabel value="F" control={<Radio disabled={disabled} />} label="False" />
+    </RadioGroup>
+  </FormControl>
+)
+
+export default function SingleRowTruthTable({ proof, savedState, onStateChange }) {
+  const { logicSystem } = proof
+  const problem = proof.singleRowTruthTable || {
+    statement: proof.description || '',
+    interpretation: {},
+    prompt: proof.description || '',
+  }
   const notation = getNotation(logicSystem)
   const syntax = useMemo(() => getSyntax(notation), [notation])
   const Formula = useMemo(() => getFormulaClass(notation), [notation])
@@ -115,7 +112,7 @@ export default function SingleRowTruthTable({
     savedState?.compound !== undefined ? toSymbol(savedState.compound) : ''
   )
   const [selectedColumns, setSelectedColumns] = useState([])
-  const onStateChangeTimerRef = useRef(null)
+  const draft = useDraftSave(onStateChange)
 
   useEffect(() => {
     setRowInputs((prev) => (rowsEqual(prev, initialRow) ? prev : initialRow))
@@ -127,63 +124,38 @@ export default function SingleRowTruthTable({
     )
   }, [savedState?.compound])
 
-  useEffect(() => () => clearDebounce(onStateChangeTimerRef), [])
-
-  const scheduleStateChange = useCallback((next) => {
-    scheduleDebouncedChange(onStateChangeTimerRef, onStateChange, next)
-  }, [onStateChange])
   const buildDraftState = useCallback((nextRow, nextCompound) => ({
     row: nextRow.map(toSymbol),
     compound: toSymbol(nextCompound),
   }), [])
 
-  const { status, message, isChecking, handleCheck, handleStartOver, setStatus, setMessage, attemptCount, maxAttempts, isLocked } = useProblemChecker({
+  const checker = useProblemChecker({
     answer: expectedAnswer,
-    problemType: 'single-row-truth-table',
     question: problem,
-    options: {
-      partialCredit: Boolean(proof?.partialCredit ?? problem?.partialCredit),
-    },
-    getAnswer: () => ({
-      row: rowInputs.map(toSymbol),
-      compound: toSymbol(compoundInput),
-    }),
-    onComplete,
-    isDisabled: () => isAssignmentLocked,
-    resetInput: () => {
+    options: { partialCredit: Boolean(proof.partialCredit ?? problem?.partialCredit) },
+    getAnswer: () => buildDraftState(rowInputs, compoundInput),
+    reset: () => {
       setRowInputs(resetRow)
       setCompoundInput('')
-      onStateChange?.(buildDraftState(resetRow, ''))
+      return buildDraftState(resetRow, '')
     },
-    onStateChange,
-    assignmentQuestionId,
-    attemptLimit,
-    initialAttemptCount: savedState?.attemptCount ?? 0,
+    onStateChange: draft.now,
+    hasSolution: expectedRow.length > 0,
   })
+  const { isLocked } = checker
 
-  const handleCheckCurrent = () => {
-    clearDebounce(onStateChangeTimerRef)
-    handleCheck()
+  const update = (nextRow, nextCompound) => {
+    if (isLocked) return
+    setRowInputs(nextRow)
+    setCompoundInput(nextCompound)
+    checker.dismiss()
+    draft.later(buildDraftState(nextRow, nextCompound))
   }
-
   const handleCellChange = (index, value) => {
-    if (readOnly || isLocked) return
     if (isGivenCell(index)) return
     const next = [...rowInputs]
     next[index] = value
-    setRowInputs(next)
-    setStatus('unanswered')
-    setMessage('')
-    scheduleStateChange(buildDraftState(next, compoundInput))
-  }
-
-  const handleCompoundChange = (value) => {
-    if (readOnly || isLocked) return
-    const next = value || ''
-    setCompoundInput(next)
-    setStatus('unanswered')
-    setMessage('')
-    scheduleStateChange(buildDraftState(rowInputs, next))
+    update(next, compoundInput)
   }
 
   const toggleColumn = (_tableIndex, colIndex) => {
@@ -229,29 +201,15 @@ export default function SingleRowTruthTable({
 
   return (
     <ProblemFrame
-      problemLabel={problemLabel}
+      checker={checker}
       prompt={prompt}
       expandForContent
-      isInstructorView={isInstructorView && !!proof}
-      onEditQuestion={proof ? openEdit : undefined}
-      status={status}
-      message={message}
-      onCloseStatus={() => setMessage('')}
-      actionNode={!hideActions ? (
-        <ProblemSetButtons
-          onCheck={handleCheckCurrent}
-          onStartOver={handleStartOver}
-          isChecking={isChecking}
-          isDisabled={isLocked || isAssignmentLocked}
-          align="flex-start"
-          attemptCount={attemptCount}
-          attemptLimit={maxAttempts}
-          isInstructorView={isInstructorView}
-        />
-      ) : null}
-      editorNode={isInstructorView && proof ? (
-        <InstructorQuestionEditor ref={editorRef} proof={proof} isInstructorView onSaved={onQuestionSaved} trigger="none" logicSystem={logicSystem} />
-      ) : null}
+      solution={
+        <Box sx={{ display: 'grid', gap: 2 }}>
+          {renderTableSet([[expectedRow]], true)}
+          <CompoundChoice value={expectedCompound} name={`single-row-truth-value-answer-${proof.questionId ?? 'local'}`} disabled />
+        </Box>
+      }
     >
       <Box sx={{ width: '100%' }}>
         {renderTableSet(gridInputs, false)}
@@ -260,35 +218,13 @@ export default function SingleRowTruthTable({
         />
       </Box>
       <Box sx={{ mt: 2 }}>
-        <FormControl component="fieldset" variant="standard" sx={{ width: '100%' }}>
-          <FormLabel component="legend">Truth value of compound statement</FormLabel>
-          <RadioGroup
-            value={compoundInput}
-            onChange={(event) => handleCompoundChange(event.target.value)}
-            name={`single-row-truth-value-${assignmentQuestionId ?? 'local'}`}
-          >
-            <FormControlLabel value="T" control={<Radio disabled={readOnly || isLocked} />} label="True" />
-            <FormControlLabel value="F" control={<Radio disabled={readOnly || isLocked} />} label="False" />
-          </RadioGroup>
-        </FormControl>
+        <CompoundChoice
+          value={compoundInput}
+          onChange={(event) => update(rowInputs, event.target.value || '')}
+          name={`single-row-truth-value-${proof.questionId ?? 'local'}`}
+          disabled={isLocked}
+        />
       </Box>
-      {isLocked && status !== 'correct' && expectedRow.length > 0 && (
-        <TruthTableSection title="Correct Answer">
-          <Box sx={{ display: 'grid', gap: 2 }}>
-            {renderTableSet([[expectedRow]], true)}
-            <FormControl component="fieldset" variant="standard" sx={{ width: '100%' }}>
-              <FormLabel component="legend">Truth value of compound statement</FormLabel>
-              <RadioGroup
-                value={expectedCompound}
-                name={`single-row-truth-value-answer-${assignmentQuestionId ?? 'local'}`}
-              >
-                <FormControlLabel value="T" control={<Radio disabled />} label="True" />
-                <FormControlLabel value="F" control={<Radio disabled />} label="False" />
-              </RadioGroup>
-            </FormControl>
-          </Box>
-        </TruthTableSection>
-      )}
     </ProblemFrame>
   )
 }

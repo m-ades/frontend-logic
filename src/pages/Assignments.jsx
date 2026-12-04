@@ -1,78 +1,31 @@
+import TabPanel from '../components/ui/TabPanel.jsx'
 import { useEffect, useMemo, useCallback, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Box, Tabs, Tab, Typography } from '@mui/material'
 import ActivityAccordion from '../components/ui/ActivityAccordion.jsx'
 import ActivityRow from '../components/ui/ActivityRow.jsx'
-import { ACTIVITY_TYPES } from '../placeholder/courseActivities.js'
+import { buildCourseStructure } from '../utils/courseStructure.js'
 import { formatDateTime } from '../utils/formatting.js'
 import { daysUntilDue, parseDueDateAsEastern } from '../utils/easternTime.js'
-import { compareSubchapterLabels, sortAssignmentsBySubchapter } from '../utils/assignmentSort.js'
-import { formatChapterLabel, formatSubchapterLabel } from '../utils/chapterLabels.js'
+import { sortAssignmentsBySubchapter } from '../utils/assignmentSort.js'
 import { getActiveUserId } from '../utils/api.js'
 import { courseAssignmentsQuery } from '../context/CoursesContext.jsx'
 import { useAppRuntime } from '../hooks/useAppRuntime.js'
 import { useActiveLogicSystem } from '../hooks/useActiveLogicSystem.js'
 import { useWarmWorksheets } from '../hooks/useWarmWorksheets.js'
 
-const buildCourseStructure = (assignments, sectionTitle, logicSystem) => {
-  const chapters = new Map()
-  const chapterSortValues = new Map()
-
-  assignments.forEach((assignment) => {
-    const chapterNum = Number(assignment.chapter) || null
-    const chapterLabel = formatChapterLabel(chapterNum, logicSystem)
-    const subLabel = formatSubchapterLabel(assignment.subchapter, sectionTitle, logicSystem)
-    const chapterEntry = chapters.get(chapterLabel) || new Map()
-    const items = chapterEntry.get(subLabel) || []
-    items.push({
-      id: assignment.id,
-      title: assignment.title,
-      description: assignment.description || '',
-      dueDate: assignment.due_at ?? assignment.due_date,
-      policy: assignment.policy ?? null,
-      type: ACTIVITY_TYPES.HOMEWORK,
-      worksheet: { id: assignment.id, proofs: [] },
-      isLocked: assignment.is_locked ?? assignment.isLocked ?? false,
-      questionCount: Number(assignment.question_count) || 0,
-      answeredCount: Number(assignment.answered_count) || 0,
-      completed: Boolean(assignment.completed),
-    })
-    chapterEntry.set(subLabel, items)
-    chapters.set(chapterLabel, chapterEntry)
-    chapterSortValues.set(chapterLabel, chapterNum)
-  })
-
-  const compareLabels = (a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' })
-
-  return Array.from(chapters.entries())
-    .sort(([labelA], [labelB]) => {
-      const aNum = chapterSortValues.get(labelA)
-      const bNum = chapterSortValues.get(labelB)
-      if (aNum !== null && bNum !== null) return aNum - bNum
-      if (aNum !== null) return -1
-      if (bNum !== null) return 1
-      return compareLabels(labelA, labelB)
-    })
-    .map(([chapterLabel, subMap]) => ({
-      id: chapterLabel,
-      title: chapterLabel,
-      subchapters: Array.from(subMap.entries())
-        .sort(([a], [b]) => compareSubchapterLabels(a, b))
-        .map(([subLabel, items]) => ({
-          id: `${chapterLabel}-${subLabel}`,
-          title: subLabel,
-          activities: items,
-        })),
-    }))
-}
-
-function TabPanel({ children, value, index }) {
-  return (
-    <div role="tabpanel" hidden={value !== index}>
-      {value === index && <Box sx={{ pt: 1 }}>{children}</Box>}
-    </div>
-  )
-}
+const toActivity = (assignment) => ({
+  id: assignment.id,
+  title: assignment.title,
+  description: assignment.description || '',
+  dueDate: assignment.due_at ?? assignment.due_date,
+  policy: assignment.policy ?? null,
+  worksheet: { id: assignment.id, proofs: [] },
+  isLocked: assignment.is_locked ?? assignment.isLocked ?? false,
+  questionCount: Number(assignment.question_count) || 0,
+  answeredCount: Number(assignment.answered_count) || 0,
+  completed: Boolean(assignment.completed),
+})
 
 export default function Assignments() {
   const {
@@ -138,7 +91,7 @@ export default function Assignments() {
   )
 
   const courseStructure = useMemo(
-    () => ((sandbox || courseIdForApi) ? buildCourseStructure(gradedAssignments, 'Assignments', logicSystem) : []),
+    () => ((sandbox || courseIdForApi) ? buildCourseStructure(gradedAssignments, 'Assignments', logicSystem, toActivity) : []),
     [sandbox, courseIdForApi, gradedAssignments, logicSystem]
   )
 

@@ -1,11 +1,8 @@
-import { useState, useEffect, useId, useMemo, useRef } from 'react'
+import { useState, useEffect, useId, useMemo } from 'react'
 import { Box } from '@mui/material'
-import ProblemSetButtons from '../frame/ProblemSetButtons.jsx'
-import InstructorQuestionEditor from '../../InstructorQuestionEditor.jsx'
 import ProblemFrame from '../frame/ProblemFrame.jsx'
 import { FieldsetChoiceGroup, SubquestionChoiceList } from './ChoiceGroup.jsx'
 import { useProblemChecker } from '../../../../hooks/useProblemChecker.js'
-import SolutionReveal from '../../SolutionReveal.jsx'
 import {
   getCompositeSubquestions,
   getSingleSelectAnswerIndex,
@@ -17,37 +14,27 @@ const isMissingSingleValue = (value) => (
   value === '' || value === null || value === undefined
 )
 
-const hasIncompleteCompositeSelection = (subquestions, selectedValue) => (
-  subquestions.some((subq, idx) => {
-    const value = selectedValue?.[idx]
-    if (isMultiSelectSubquestion(subq)) {
-      return !Array.isArray(value) || value.length === 0
+const normalizeCompositeAnswers = (subquestions, saved) => (
+  subquestions.map((subq, idx) => {
+    const savedValue = saved?.[idx]
+    if (Array.isArray(savedValue)) {
+      return savedValue.map(Number).filter((value) => Number.isFinite(value))
     }
-    return isMissingSingleValue(value)
+    if (savedValue !== undefined && savedValue !== null && savedValue !== '') {
+      return Number.isFinite(Number(savedValue)) ? Number(savedValue) : savedValue
+    }
+    return isMultiSelectSubquestion(subq) ? [] : ''
   })
 )
 
-export default function MultipleChoice({
-  problem,
-  proof,
-  answer,
-  onStateChange,
-  onComplete,
-  savedState,
-  assignmentQuestionId,
-  attemptLimit,
-  readOnly = false,
-  hideActions = false,
-  suppressReveal = false,
-  isAssignmentLocked = false,
-  isInstructorView = false,
-  onQuestionSaved,
-  problemLabel,
-  logicSystem,
-}) {
-  const editorRef = useRef(null)
-  const openEdit = () => editorRef.current?.open?.()
-  const prompt = problem?.prompt || ''
+const toggleIndex = (current, index, checked) => {
+  const list = Array.isArray(current) ? current : []
+  return checked ? [...new Set([...list, index])] : list.filter((value) => value !== index)
+}
+
+export default function MultipleChoice({ proof, savedState, onStateChange }) {
+  const problem = proof.multipleChoice || { prompt: proof.description || '', choices: [] }
+  const answer = proof.answer
   // keep answer restoration from restarting on every render
   const subquestions = useMemo(() => getCompositeSubquestions(problem), [problem])
   const isComposite = subquestions.length > 0
@@ -57,45 +44,33 @@ export default function MultipleChoice({
     || problem?.multiSelect
   )
   const autoGroupId = useId()
-  const groupBase = assignmentQuestionId ? `aq-${assignmentQuestionId}` : `mc-${autoGroupId}`
+  const groupBase = proof.questionId ? `aq-${proof.questionId}` : `mc-${autoGroupId}`
+  const choices = Array.isArray(problem?.choices) ? problem.choices : []
 
-  const normalizeCompositeAnswers = (subs, saved) => (
-    subs.map((subq, idx) => {
-      const savedValue = saved?.[idx]
-      if (Array.isArray(savedValue)) {
-        return savedValue.map(Number).filter((value) => Number.isFinite(value))
-      }
-      if (savedValue === '') {
-        return isMultiSelectSubquestion(subq) ? [] : ''
-      }
-      if (savedValue !== undefined && savedValue !== null) {
-        return Number.isFinite(Number(savedValue)) ? Number(savedValue) : savedValue
-      }
-      return isMultiSelectSubquestion(subq) ? [] : ''
-    })
-  )
-
-  const [selectedValue, setSelectedValue] = useState(
+  const restore = (saved) => (
     isComposite
-      ? normalizeCompositeAnswers(subquestions, savedState?.answers)
+      ? normalizeCompositeAnswers(subquestions, saved?.answers)
       : isMultiSelect
-        ? (Array.isArray(savedState?.ans) ? savedState.ans.map(Number) : [])
-        : (savedState?.ans !== undefined ? String(savedState.ans) : '')
+        ? (Array.isArray(saved?.ans) ? saved.ans.map(Number) : [])
+        : (saved?.ans !== undefined ? String(saved.ans) : '')
   )
+  const [selectedValue, setSelectedValue] = useState(() => restore(savedState))
 
-  const hasIncompleteSelection = () => (
-    isComposite
-      ? hasIncompleteCompositeSelection(subquestions, selectedValue)
-      : (isMultiSelect
-        ? !Array.isArray(selectedValue) || selectedValue.length === 0
-        : isMissingSingleValue(selectedValue))
-  )
+  const isIncomplete = isComposite
+    ? subquestions.some((subq, idx) => (
+        isMultiSelectSubquestion(subq)
+          ? !Array.isArray(selectedValue?.[idx]) || selectedValue[idx].length === 0
+          : isMissingSingleValue(selectedValue?.[idx])
+      ))
+    : isMultiSelect
+      ? !Array.isArray(selectedValue) || selectedValue.length === 0
+      : isMissingSingleValue(selectedValue)
 
-  const { status, message, isChecking, handleCheck, handleStartOver, setStatus, setMessage, attemptCount, maxAttempts, isLocked } = useProblemChecker({
+  const correctAnswer = answer ?? problem?.answer ?? problem?.answerIndex ?? problem?.answerIndices
+  const checker = useProblemChecker({
     answer,
-    problemType: 'multiple-choice',
     question: problem,
-    options: { partialCredit: Boolean(proof?.partialCredit ?? problem?.partialCredit) },
+    options: { partialCredit: Boolean(proof.partialCredit ?? problem?.partialCredit) },
     getAnswer: () => (
       isComposite
         ? { answers: selectedValue }
@@ -103,172 +78,76 @@ export default function MultipleChoice({
           ? selectedValue
           : parseInt(selectedValue, 10)
     ),
-    onComplete,
-    isDisabled: hasIncompleteSelection,
-    resetInput: () => setSelectedValue(
-      isComposite
-        ? normalizeCompositeAnswers(subquestions, [])
-        : isMultiSelect
-          ? []
-          : ''
-    ),
+    isIncomplete,
+    reset: () => setSelectedValue(restore(null)),
     onStateChange,
-    assignmentQuestionId,
-    attemptLimit,
-    initialAttemptCount: savedState?.attemptCount ?? 0,
+    hasSolution: isComposite || correctAnswer != null,
   })
 
-  const correctAnswer = answer ?? problem?.answer ?? problem?.answerIndex ?? problem?.answerIndices
-  const showSolution = isLocked && status !== 'correct' && (isComposite || correctAnswer !== undefined && correctAnswer !== null)
-  const isSubmitDisabled = isLocked || isAssignmentLocked || hasIncompleteSelection()
-
   useEffect(() => {
-    if (isComposite) {
-      setSelectedValue(normalizeCompositeAnswers(subquestions, savedState?.answers))
-      return
-    }
-    if (savedState?.ans === undefined) {
-      setSelectedValue(isMultiSelect ? [] : '')
-      return
-    }
-    if (isMultiSelect) {
-      setSelectedValue(Array.isArray(savedState.ans) ? savedState.ans.map(Number) : [])
-    } else {
-      setSelectedValue(String(savedState.ans))
-    }
+    setSelectedValue(restore(savedState))
   }, [savedState?.ans, savedState?.answers, isComposite, isMultiSelect, subquestions])
 
-  const setUnanswered = () => {
-    setStatus('unanswered')
-    setMessage('')
+  const select = (next, saved) => {
+    setSelectedValue(next)
+    onStateChange?.(saved)
+    checker.dismiss()
   }
-
-  const handleSingleChange = (nextValue) => {
-    if (readOnly) return
-    setSelectedValue(nextValue)
-    onStateChange?.({ ans: parseInt(nextValue, 10) })
-    setUnanswered()
-  }
-
-  const handleMultiChange = (choiceIndex, checked) => {
-    if (readOnly) return
-    setSelectedValue((prev) => {
-      const current = Array.isArray(prev) ? prev : []
-      const next = checked
-        ? [...new Set([...current, choiceIndex])]
-        : current.filter((value) => value !== choiceIndex)
-      onStateChange?.({ ans: next })
-      return next
-    })
-    setUnanswered()
-  }
-
-  const handleCompositeSingleChange = (index, value) => {
-    if (readOnly || isLocked) return
-    setSelectedValue((prev) => {
-      const next = Array.isArray(prev) ? [...prev] : []
-      next[index] = value
-      onStateChange?.({ answers: next })
-      return next
-    })
-    setUnanswered()
-  }
-
-  const handleCompositeMultiChange = (index, choiceIndex, checked) => {
-    if (readOnly || isLocked) return
-    setSelectedValue((prev) => {
-      const next = Array.isArray(prev) ? [...prev] : []
-      const current = Array.isArray(next[index]) ? next[index] : []
-      const updated = checked
-        ? [...new Set([...current, choiceIndex])]
-        : current.filter((value) => value !== choiceIndex)
-      next[index] = updated
-      onStateChange?.({ answers: next })
-      return next
-    })
-    setUnanswered()
+  const setSubquestion = (index, value) => {
+    if (checker.isLocked) return
+    const next = Array.isArray(selectedValue) ? [...selectedValue] : []
+    next[index] = value
+    select(next, { answers: next })
   }
 
   return (
     <ProblemFrame
-      problemLabel={problemLabel}
-      prompt={prompt}
-      isInstructorView={isInstructorView && !!proof}
-      onEditQuestion={proof ? openEdit : undefined}
-      status={status}
-      message={message}
-      onCloseStatus={() => setMessage('')}
-      actionNode={!hideActions ? (
-        <ProblemSetButtons
-          onCheck={handleCheck}
-          onStartOver={handleStartOver}
-          isChecking={isChecking}
-          isDisabled={isSubmitDisabled}
-          align="flex-start"
-          attemptCount={attemptCount}
-          attemptLimit={maxAttempts}
-          isInstructorView={isInstructorView}
+      checker={checker}
+      prompt={problem?.prompt || ''}
+      solution={isComposite ? (
+        <SubquestionChoiceList
+          questions={subquestions}
+          selectedValues={subquestions.map((subq) => (
+            isMultiSelectSubquestion(subq)
+              ? (Array.isArray(subq.answerIndices) ? subq.answerIndices : [])
+              : getSingleSelectAnswerIndex(subq)
+          ))}
+          namePrefix={`${groupBase}-reveal`}
+          disabled
         />
-      ) : null}
-      editorNode={isInstructorView && proof ? (
-        <InstructorQuestionEditor
-          ref={editorRef}
-          proof={proof}
-          isInstructorView
-          onSaved={onQuestionSaved}
-          trigger="none"
-          logicSystem={logicSystem}
+      ) : (
+        <FieldsetChoiceGroup
+          choices={choices}
+          isMultiSelect={isMultiSelect}
+          selectedValue={correctAnswer}
+          name={`${groupBase}-reveal`}
+          disabled
         />
-      ) : null}
+      )}
     >
       {isComposite ? (
         <SubquestionChoiceList
           questions={subquestions}
           selectedValues={selectedValue}
           namePrefix={`${groupBase}-subq`}
-          disabled={readOnly || isLocked}
-          onSingleChange={(subIdx, value) => {
-            const nextValue = value === '' ? '' : Number(value)
-            handleCompositeSingleChange(subIdx, nextValue)
-          }}
-          onMultiChange={handleCompositeMultiChange}
+          disabled={checker.isLocked}
+          onSingleChange={(subIdx, value) => setSubquestion(subIdx, value === '' ? '' : Number(value))}
+          onMultiChange={(subIdx, choiceIndex, checked) => setSubquestion(subIdx, toggleIndex(selectedValue?.[subIdx], choiceIndex, checked))}
         />
       ) : (
         <Box>
           <FieldsetChoiceGroup
-            choices={Array.isArray(problem?.choices) ? problem.choices : []}
+            choices={choices}
             isMultiSelect={isMultiSelect}
             selectedValue={selectedValue}
             name={`${groupBase}-single`}
-            disabled={readOnly}
-            onSingleChange={handleSingleChange}
-            onMultiChange={handleMultiChange}
+            onSingleChange={(value) => select(value, { ans: parseInt(value, 10) })}
+            onMultiChange={(choiceIndex, checked) => {
+              const next = toggleIndex(selectedValue, choiceIndex, checked)
+              select(next, { ans: next })
+            }}
           />
         </Box>
-      )}
-      {!suppressReveal && (
-        <SolutionReveal show={showSolution}>
-          {isComposite ? (
-            <SubquestionChoiceList
-              questions={subquestions}
-              selectedValues={subquestions.map((subq) => (
-                isMultiSelectSubquestion(subq)
-                  ? (Array.isArray(subq.answerIndices) ? subq.answerIndices : [])
-                  : getSingleSelectAnswerIndex(subq)
-              ))}
-              namePrefix={`${groupBase}-reveal`}
-              disabled
-            />
-          ) : (
-            <FieldsetChoiceGroup
-              choices={Array.isArray(problem?.choices) ? problem.choices : []}
-              isMultiSelect={isMultiSelect}
-              selectedValue={correctAnswer}
-              name={`${groupBase}-reveal`}
-              disabled
-            />
-          )}
-        </SolutionReveal>
       )}
     </ProblemFrame>
   )

@@ -122,7 +122,7 @@ export default function ImportRosterDialog({ open, onClose, onImport }) {
           valid: students.filter((s) => s.valid).length,
           students: students,
         });
-      } catch (error) {
+      } catch {
         setErrors(["Failed to parse CSV file. Please check the format."]);
         setParseResult(null);
       }

@@ -1,283 +1,38 @@
-import { useState, useEffect } from 'react'
 import SymbolicTranslation from './mui/translation/SymbolicTranslation.jsx'
 import MultipleChoice from './mui/choice/MultipleChoice.jsx'
 import EvaluateTruth from './mui/choice/EvaluateTruth.jsx'
 import SingleRowTruthTable from './truth-table/SingleRowTruthTable.jsx'
 import ComboTranslationTruthTable from './mui/translation/ComboTranslationTruthTable.jsx'
 import ComboTranslationDerivation from './mui/translation/ComboTranslationDerivation.jsx'
-import IndirectTruthTable from './truth-table/IndirectTruthTable.jsx'
+import SandboxTruthTable from './truth-table/SandboxTruthTable.jsx'
 import PartialTruthTable from './truth-table/PartialTruthTable.jsx'
-import NonClassicalTruthTable from './truth-table/NonClassicalTruthTable.jsx'
+import TruthTableEditor from './truth-table/TruthTableEditor.jsx'
 import ProofArgumentExtraction from './derivation/ProofArgumentExtraction.jsx'
+import ProofEditor from './ProofEditor.jsx'
+import { isDerivationProblemType } from '../../lib/logicSystems.js'
 
-export default function LogicProblem({ 
-  proof, 
-  onProofComplete, 
-  savedState, 
-  onStateChange,
-  isAssignmentLocked = false,
-  isInstructorView = false,
-  onQuestionSaved,
-  problemLabel,
-  logicSystem,
-}) {
-  const [localState, setLocalState] = useState(savedState || {})
+const COMPONENTS = {
+  'symbolic-translation': SymbolicTranslation,
+  'multiple-choice': MultipleChoice,
+  'evaluate-truth': EvaluateTruth,
+  'single-row-truth-table': SingleRowTruthTable,
+  'combo-translation-truth-table': ComboTranslationTruthTable,
+  'combo-translation-derivation': ComboTranslationDerivation,
+  'proof-argument-extraction': ProofArgumentExtraction,
+  'indirect-truth-table': SandboxTruthTable,
+  'nonclassical-truth-table': SandboxTruthTable,
+  'partial-truth-table': PartialTruthTable,
+  'truth-table': TruthTableEditor,
+}
 
-  useEffect(() => {
-    if (savedState) {
-      setLocalState(savedState)
-    }
-  }, [savedState])
-
-  const handleStateChange = (newState) => {
-    setLocalState(newState)
-    if (onStateChange) {
-      onStateChange(newState)
-    }
+// picks the renderer for a question, untyped questions are derivations
+export default function LogicProblem({ proof, savedState, onStateChange }) {
+  if (!proof.type || isDerivationProblemType(proof.type)) {
+    // an edited argument starts a fresh derivation
+    const argumentKey = JSON.stringify({ premises: proof.premises || [], conclusion: proof.conclusion || '' })
+    return <ProofEditor key={argumentKey} proof={proof} savedState={savedState} onStateChange={onStateChange} />
   }
-
-  const handleComplete = () => {
-    if (onProofComplete) {
-      onProofComplete(proof.id)
-    }
-  }
-
-  if (!proof || !proof.type) {
-    return <div>Invalid problem</div>
-  }
-
-  // format problem data based on type
-  let problemData = null
-  
-  if (proof.type === 'symbolic-translation') {
-    problemData = proof.translation || proof.description || ''
-    if (typeof problemData === 'string') {
-      problemData = { prompt: problemData, legend: proof.legend || '' }
-    } else {
-      problemData = {
-        ...problemData,
-        legend: proof.legend ?? problemData.legend ?? '',
-        prompt: problemData.prompt || proof.description || '',
-        question_snapshot: proof.snapshot || {},
-      }
-    }
-    return (
-      <SymbolicTranslation
-        problem={problemData}
-        proof={proof}
-        answer={proof.answer}
-        attemptLimit={proof.attemptLimit}
-        assignmentQuestionId={proof.questionId}
-        onStateChange={handleStateChange}
-        onComplete={handleComplete}
-        savedState={localState}
-        isAssignmentLocked={isAssignmentLocked}
-        isInstructorView={isInstructorView}
-        onQuestionSaved={onQuestionSaved}
-        problemLabel={problemLabel}
-        logicSystem={logicSystem}
-      />
-    )
-  } else if (proof.type === 'multiple-choice') {
-    problemData = proof.multipleChoice || {
-      prompt: proof.description || '',
-      choices: []
-    }
-    return (
-      <MultipleChoice
-        problem={problemData}
-        proof={proof}
-        answer={proof.answer}
-        attemptLimit={proof.attemptLimit}
-        assignmentQuestionId={proof.questionId}
-        onStateChange={handleStateChange}
-        onComplete={handleComplete}
-        savedState={localState}
-        isAssignmentLocked={isAssignmentLocked}
-        isInstructorView={isInstructorView}
-        onQuestionSaved={onQuestionSaved}
-        problemLabel={problemLabel}
-        logicSystem={logicSystem}
-      />
-    )
-  } else if (proof.type === 'evaluate-truth') {
-    problemData = proof.evaluateTruth || proof.description || ''
-    return (
-      <EvaluateTruth
-        problem={problemData}
-        proof={proof}
-        answer={proof.answer}
-        attemptLimit={proof.attemptLimit}
-        assignmentQuestionId={proof.questionId}
-        onStateChange={handleStateChange}
-        onComplete={handleComplete}
-        savedState={localState}
-        isAssignmentLocked={isAssignmentLocked}
-        isInstructorView={isInstructorView}
-        onQuestionSaved={onQuestionSaved}
-        problemLabel={problemLabel}
-        logicSystem={logicSystem}
-      />
-    )
-  } else if (proof.type === 'single-row-truth-table') {
-    problemData = proof.singleRowTruthTable || {
-      statement: proof.description || '',
-      interpretation: {},
-      prompt: proof.description || '',
-    }
-    return (
-      <SingleRowTruthTable
-        problem={problemData}
-        proof={proof}
-        attemptLimit={proof.attemptLimit}
-        assignmentQuestionId={proof.questionId}
-        onStateChange={handleStateChange}
-        onComplete={handleComplete}
-        savedState={localState}
-        isAssignmentLocked={isAssignmentLocked}
-        isInstructorView={isInstructorView}
-        onQuestionSaved={onQuestionSaved}
-        problemLabel={problemLabel}
-        logicSystem={logicSystem}
-      />
-    )
-  } else if (proof.type === 'combo-translation-truth-table') {
-    return (
-      <ComboTranslationTruthTable
-        proof={proof}
-        attemptLimit={proof.attemptLimit}
-        assignmentQuestionId={proof.questionId}
-        onStateChange={handleStateChange}
-        onComplete={handleComplete}
-        savedState={localState}
-        isAssignmentLocked={isAssignmentLocked}
-        isInstructorView={isInstructorView}
-        onQuestionSaved={onQuestionSaved}
-        problemLabel={problemLabel}
-        logicSystem={logicSystem}
-      />
-    )
-  } else if (proof.type === 'combo-translation-derivation') {
-    return (
-      <ComboTranslationDerivation
-        proof={proof}
-        attemptLimit={proof.attemptLimit}
-        assignmentQuestionId={proof.questionId}
-        onStateChange={handleStateChange}
-        onComplete={handleComplete}
-        savedState={localState}
-        isAssignmentLocked={isAssignmentLocked}
-        isInstructorView={isInstructorView}
-        onQuestionSaved={onQuestionSaved}
-        problemLabel={problemLabel}
-        logicSystem={logicSystem}
-      />
-    )
-  } else if (proof.type === 'proof-argument-extraction') {
-    return (
-      <ProofArgumentExtraction
-        proof={proof}
-        attemptLimit={proof.attemptLimit}
-        assignmentQuestionId={proof.questionId}
-        onStateChange={handleStateChange}
-        onComplete={handleComplete}
-        savedState={localState}
-        isAssignmentLocked={isAssignmentLocked}
-        isInstructorView={isInstructorView}
-        onQuestionSaved={onQuestionSaved}
-        problemLabel={problemLabel}
-        logicSystem={logicSystem}
-      />
-    )
-  } else if (proof.type === 'indirect-truth-table') {
-    const problemData = proof.indirectTruthTable || {
-      prompt: proof.description || '',
-      choices: proof.choices || [],
-    }
-    const questions = Array.isArray(problemData?.questions) && problemData.questions.length > 0
-      ? problemData.questions
-      : (Array.isArray(problemData?.choices) && problemData.choices.length > 0
-        ? [{
-            prompt: problemData?.choicePrompt || '',
-            choices: problemData.choices,
-            answerIndex: proof.answerIndex ?? proof.answer ?? (Array.isArray(proof.answerIndices) ? proof.answerIndices[0] : undefined),
-          }]
-        : [])
-    const derivedAnswer = questions.length
-      ? questions.map((q) => q.answerIndex ?? q.answer ?? q.correctIndex)
-      : proof.answer
-    const normalizedProblem = { ...problemData, questions, subquestions: questions }
-    return (
-      <IndirectTruthTable
-        problem={normalizedProblem}
-        proof={proof}
-        answer={derivedAnswer}
-        attemptLimit={proof.attemptLimit}
-        assignmentQuestionId={proof.questionId}
-        onStateChange={handleStateChange}
-        onComplete={handleComplete}
-        savedState={localState}
-        isAssignmentLocked={isAssignmentLocked}
-        isInstructorView={isInstructorView}
-        onQuestionSaved={onQuestionSaved}
-        problemLabel={problemLabel}
-        logicSystem={logicSystem}
-      />
-    )
-  } else if (proof.type === 'nonclassical-truth-table') {
-    const problemData = proof.nonclassicalTruthTable || {
-      prompt: proof.description || '',
-      choices: proof.choices || [],
-    }
-    const questions = Array.isArray(problemData?.questions) && problemData.questions.length > 0
-      ? problemData.questions
-      : (Array.isArray(problemData?.choices) && problemData.choices.length > 0
-        ? [{
-            prompt: problemData?.choicePrompt || '',
-            choices: problemData.choices,
-            answerIndex: proof.answerIndex ?? proof.answer ?? (Array.isArray(proof.answerIndices) ? proof.answerIndices[0] : undefined),
-          }]
-        : [])
-    const derivedAnswer = questions.length
-      ? questions.map((q) => q.answerIndex ?? q.answer ?? q.correctIndex)
-      : proof.answer
-    const normalizedProblem = { ...problemData, questions, subquestions: questions }
-    return (
-      <NonClassicalTruthTable
-        problem={normalizedProblem}
-        proof={proof}
-        answer={derivedAnswer}
-        attemptLimit={proof.attemptLimit}
-        assignmentQuestionId={proof.questionId}
-        onStateChange={handleStateChange}
-        onComplete={handleComplete}
-        savedState={localState}
-        isAssignmentLocked={isAssignmentLocked}
-        isInstructorView={isInstructorView}
-        onQuestionSaved={onQuestionSaved}
-        problemLabel={problemLabel}
-        logicSystem={logicSystem}
-      />
-    )
-  } else if (proof.type === 'partial-truth-table') {
-    const problemData = proof.partialTruthTable || proof.description || {}
-    return (
-      <PartialTruthTable
-        problem={problemData}
-        proof={proof}
-        attemptLimit={proof.attemptLimit}
-        assignmentQuestionId={proof.questionId}
-        onStateChange={handleStateChange}
-        onComplete={handleComplete}
-        savedState={localState}
-        isAssignmentLocked={isAssignmentLocked}
-        isInstructorView={isInstructorView}
-        onQuestionSaved={onQuestionSaved}
-        problemLabel={problemLabel}
-        logicSystem={logicSystem}
-      />
-    )
-  }
-
-  return <div>Unknown problem type: {proof.type}</div>
+  const Component = COMPONENTS[proof.type]
+  if (!Component) return <div>Unknown problem type: {proof.type}</div>
+  return <Component proof={proof} savedState={savedState} onStateChange={onStateChange} />
 }

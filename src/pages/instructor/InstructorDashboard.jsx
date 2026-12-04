@@ -4,7 +4,7 @@ import { Box, Typography, Alert, LinearProgress, useTheme } from "@mui/material"
 import { useEffect, useMemo, useState } from "react";
 import { TrendingUp, Users, CheckCircle, Calendar } from "lucide-react";
 import { calculateAssignmentAverage } from "../../context/CoursesContext";
-import { excludeNonStudents } from "../../utils/GradebookUtils.js";
+import { excludeNonStudents, getStudentAverage } from "../../utils/GradebookUtils.js";
 import { MetricCard } from "../../components/ui/MetricCard";
 import { PerformanceTrendsChart } from "../../components/ui/dashboard/PerformanceTrendsChart";
 import { GradeDistributionChart } from "../../components/ui/dashboard/GradeDistributionChart";
@@ -171,7 +171,7 @@ export default function InstructorDashboard() {
 
   // Pass the course's grading scale to calculateGradeDistribution
   const gradeDistribution = calculateGradeDistribution(
-    studentsForAssignments,
+    studentsForAssignments.map(getStudentAverage),
     course?.gradingScale
   );
 

@@ -10,7 +10,7 @@ import {
   getGradeColorVariant,
   isPassingGrade,
 } from '../src/utils/gradingUtils.js';
-import { useWorksheetMetrics } from '../src/hooks/useWorksheetMetrics.js';
+import { worksheetProgress } from '../src/utils/problemHelpers.js';
 
 test('numbers use one decimal precision without trailing zeros', () => {
   for (const [input, expected] of [[89.34, 89.3], [89.36, 89.4], [89.95, 90], [100 / 3, 33.3], [0, 0], ['89.9', 89.9]]) {
@@ -29,7 +29,7 @@ test('grade labels colors and distributions use unrounded boundaries', () => {
   for (const [score, letter] of [[0, 'F'], [59.9994, 'F'], [59.9995, 'F'], [69.9, 'D'], [79.9, 'C'], [89.346, 'B'], [89.9, 'B'], [89.9994, 'B'], [89.9995, 'B'], [90, 'A'], [100, 'A']]) {
     assert.equal(getLetterGrade(score, scale), letter);
     assert.equal(getGradeColor(score, scale), scale.find(g => g.letter === letter).color);
-    const distribution = calculateGradeDistribution([{ grades: { a: score } }], scale);
+    const distribution = calculateGradeDistribution([getStudentAverage({ grades: { a: score } })], scale);
     assert.equal(distribution.find(g => g.count === 1).grade, letter);
     assert.equal(distribution.reduce((sum, g) => sum + g.count, 0), 1);
   }
@@ -49,11 +49,12 @@ test('distribution respects supplied averages and missing work with default and 
     { grades: {} },
     { grades: { a: NaN, b: null } },
   ];
-  const distribution = calculateGradeDistribution(students);
+  const averages = students.map(getStudentAverage);
+  const distribution = calculateGradeDistribution(averages);
   assert.equal(distribution.find(g => g.grade === 'B').count, 1);
   assert.equal(distribution.reduce((sum, g) => sum + g.count, 0), 1);
-  assert.deepEqual(calculateGradeDistribution(students, null), distribution);
-  assert.deepEqual(calculateGradeDistribution(students, []), []);
+  assert.deepEqual(calculateGradeDistribution(averages, null), distribution);
+  assert.deepEqual(calculateGradeDistribution(averages, []), []);
   const custom = [{ letter: 'pass', minPercent: 82.5, maxPercent: 100 }, { letter: 'fail', minPercent: 0, maxPercent: 82 }];
   assert.equal(getLetterGrade(82.4995, custom), 'fail');
   assert.equal(getLetterGrade(82.4994, custom), 'fail');
@@ -68,7 +69,8 @@ test('averages and filters keep full precision while worksheet labels round', ()
   const student = { username: 'student', grades: { a: 89.9995 } };
   assert.deepEqual(filterStudents([student], '', 'a', 'a'), []);
   assert.deepEqual(filterStudents([student], '', 'all', 'a'), []);
-  const metrics = useWorksheetMetrics({ score: 1, total: 3, calculatedGradePercent: 89.3464 });
-  assert.equal(metrics.completionPercent, 33.3);
-  assert.equal(metrics.gradeLabel, '89.3%');
+  const proofs = [1, 2, 3].map((id) => ({ id, questionId: id, partialCredit: true }));
+  const progress = worksheetProgress({ proofs }, new Set([1]), { 1: 100, 2: 100, 3: 68.0392 });
+  assert.equal(progress.completionPercent, 33.3);
+  assert.equal(progress.gradeLabel, '89.3%');
 });

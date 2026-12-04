@@ -93,7 +93,7 @@ export default function StudentSubmissionDialog({ student, assignment, onClose }
         }
       }
       setExtensionAnchorEl(null)
-    } catch (err) {
+    } catch {
       setExtensionError('Failed to save extension.')
     } finally {
       setExtensionSaving(false)
@@ -157,7 +157,7 @@ export default function StudentSubmissionDialog({ student, assignment, onClose }
       })
       await queryClient.invalidateQueries({ queryKey: overridesQueryKey })
       setAttemptsAnchorEl(null)
-    } catch (err) {
+    } catch {
       setAttemptsError('Failed to save extra attempts.')
     } finally {
       setAttemptsSaving(false)

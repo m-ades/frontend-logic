@@ -1,23 +1,15 @@
-import { useEffect, useMemo, useState, useRef, useCallback } from 'react'
-import {
-  Box,
-  Typography,
-  Select,
-  MenuItem,
-  TableCell,
-  alpha,
-} from '@mui/material'
-import InstructorQuestionEditor from '../InstructorQuestionEditor.jsx'
+import { useEffect, useMemo, useState } from 'react'
+import { Typography, Select, MenuItem, TableCell, alpha } from '@mui/material'
 import { useTheme } from '@mui/material/styles'
 import getFormulaClass from '@logic-app/logic-engine/symbolic/formula.js'
 import getSyntax from '@logic-app/logic-engine/symbolic/libsyntax.js'
 import { multiTables } from '@logic-app/logic-engine/symbolic/libsemantics.js'
 import { displayIndexedSymbolsForNotation } from '../../../lib/indexedSymbols.js'
-import ProblemSetButtons from '../mui/frame/ProblemSetButtons.jsx'
 import ProblemFrame from '../mui/frame/ProblemFrame.jsx'
 import TruthTableGrid from './TruthTableGrid.jsx'
 import { useProblemChecker } from '../../../hooks/useProblemChecker.js'
-import { rowsEqual, clearDebounce, scheduleDebouncedChange } from '../../../utils/tablePerf.js'
+import { rowsEqual } from '../../../utils/tablePerf.js'
+import { useDraftSave } from '../../../hooks/useDraftSave.js'
 import { getNotation } from '../../../lib/logicSystems.js'
 import { tokenizeTruthTableHeader } from './truthTableUi.js'
 
@@ -34,25 +26,10 @@ const toSymbol = (value) => {
   return ''
 }
 
-export default function PartialTruthTable({
-  problem,
-  proof,
-  onStateChange,
-  onComplete,
-  savedState,
-  assignmentQuestionId,
-  attemptLimit,
-  readOnly = false,
-  hideActions = false,
-  isAssignmentLocked = false,
-  isInstructorView = false,
-  onQuestionSaved,
-  problemLabel,
-  logicSystem,
-}) {
+export default function PartialTruthTable({ proof, savedState, onStateChange }) {
+  const { logicSystem } = proof
+  const problem = proof.partialTruthTable || proof.description || {}
   const theme = useTheme()
-  const editorRef = useRef(null)
-  const openEdit = () => editorRef.current?.open?.()
   const notation = getNotation(logicSystem)
   const syntax = useMemo(() => getSyntax(notation), [notation])
   const Formula = useMemo(() => getFormulaClass(notation), [notation])
@@ -86,41 +63,26 @@ export default function PartialTruthTable({
 
   const [rowInputs, setRowInputs] = useState(() => initialRow)
   const [selectedColumns, setSelectedColumns] = useState([])
-  const onStateChangeTimerRef = useRef(null)
-
-  useEffect(() => () => clearDebounce(onStateChangeTimerRef), [])
+  const draft = useDraftSave(onStateChange)
 
   useEffect(() => {
     setRowInputs((prev) => (rowsEqual(prev, initialRow) ? prev : initialRow))
   }, [initialRow])
 
-  const { status, message, isChecking, handleCheck, handleStartOver, setStatus, setMessage, attemptCount, maxAttempts, isLocked } = useProblemChecker({
+  const checker = useProblemChecker({
     answer: null,
-    problemType: 'partial-truth-table',
     question: problem,
     getAnswer: () => ({ row: rowInputs }),
-    onComplete,
-    isDisabled: () => isAssignmentLocked,
-    resetInput: () => {
-      setRowInputs(initialRow)
-      onStateChange?.({ row: initialRow })
-    },
-    onStateChange,
-    assignmentQuestionId,
-    attemptLimit,
-    initialAttemptCount: savedState?.attemptCount ?? 0,
+    reset: () => setRowInputs(initialRow),
+    onStateChange: draft.now,
   })
 
   const handleCellChange = (index, value) => {
-    if (readOnly) return
-    setRowInputs((prev) => {
-      const next = [...prev]
-      next[index] = value
-      scheduleDebouncedChange(onStateChangeTimerRef, onStateChange, { row: next })
-      return next
-    })
-    setStatus('unanswered')
-    setMessage('')
+    const next = [...rowInputs]
+    next[index] = value
+    setRowInputs(next)
+    draft.later({ row: next })
+    checker.dismiss()
   }
 
   const toggleColumn = (colIndex) => {
@@ -147,31 +109,7 @@ export default function PartialTruthTable({
   )
 
   return (
-    <ProblemFrame
-      problemLabel={problemLabel}
-      prompt={prompt}
-      expandForContent
-      isInstructorView={isInstructorView && !!proof}
-      onEditQuestion={proof ? openEdit : undefined}
-      status={status}
-      message={message}
-      onCloseStatus={() => setMessage('')}
-      actionNode={!hideActions ? (
-        <ProblemSetButtons
-          onCheck={handleCheck}
-          onStartOver={handleStartOver}
-          isChecking={isChecking}
-          isDisabled={isLocked || isAssignmentLocked}
-          align="flex-start"
-          attemptCount={attemptCount}
-          attemptLimit={maxAttempts}
-          isInstructorView={isInstructorView}
-        />
-      ) : null}
-      editorNode={isInstructorView && proof ? (
-        <InstructorQuestionEditor ref={editorRef} proof={proof} isInstructorView onSaved={onQuestionSaved} trigger="none" logicSystem={logicSystem} />
-      ) : null}
-    >
+    <ProblemFrame checker={checker} prompt={prompt} expandForContent>
       {statement && (
         <Typography sx={{ fontSize: '1.1rem' }}>
           {displayIndexedSymbolsForNotation(statement, notation)}
@@ -181,7 +119,6 @@ export default function PartialTruthTable({
         tables={tables}
         tableInputs={tableInputs}
         combined={false}
-        readOnly={readOnly}
         selectedColumns={selectedGridColumns}
         onToggleColumn={(_, colIndex) => toggleColumn(colIndex)}
         withSelectors
@@ -202,7 +139,6 @@ export default function PartialTruthTable({
                   onChange={(event) => handleCellChange(colIndex, event.target.value)}
                   size="small"
                   displayEmpty
-                  disabled={readOnly}
                   sx={{
                     minWidth: 'var(--tt-select-min-width)',
                     fontFamily: 'inherit',

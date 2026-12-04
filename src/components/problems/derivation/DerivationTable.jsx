@@ -23,12 +23,7 @@ import {
 } from '../../../lib/derivationRules.js'
 import { getRulesetRestrictions } from '@logic-app/logic-engine/checkers/derivation-rule-restrictions.js'
 import { justParse } from '@logic-app/logic-engine/justification-parse.js'
-import {
-  announceAssignmentSubmission,
-  buildPersistedSubmissionState,
-  shouldUseApiValidation,
-  submitApiValidation,
-} from '../../../utils/submissionRuntime.js'
+import { useProblem } from '../ProblemContext.jsx'
 import {
   FITCH_ASSUMPTION_RULES,
   HURLEY_ASSUMPTION_RULES,
@@ -150,16 +145,7 @@ export default function DerivationTable({
   logicSystem,
   savedState,
   onStateChange,
-  onAttempt,
-  onProofComplete,
-  attemptCount,
-  attemptLimit,
-  isChecking,
-  setAttemptCount,
-  setAttemptLimit,
-  setStatusBanner,
-  setIsChecking,
-  isAssignmentLocked = true,
+  checker,
   isMobile = false,
   isPhone = false,
   isFullScreen = false,
@@ -167,19 +153,11 @@ export default function DerivationTable({
   initialFocusField = null,
   onOpenFullScreen,
   onCloseFullScreen,
-  totalQuestions,
-  isCurrentCorrect,
-  currentQuestionScore,
-  isInstructorView = false,
-  onEditQuestion,
-  problemLabel,
-  status,
-  message,
-  onCloseStatus,
   hideActions = false,
   fixedLines = null,
 }) {
   const mobileLogicKeyboardEnabled = useMobileLogicKeyboardEnabled()
+  const { isAssignmentLocked = false, total, score, solved } = useProblem()
   const activeLogicSystem = normalizeLogicSystem(logicSystem)
   const notation = getNotation(activeLogicSystem)
   const symbols = getSymbols(activeLogicSystem)
@@ -217,7 +195,6 @@ export default function DerivationTable({
   const usesFixedScopeNesting = isFixedProof && usesNestedSubderivations
 
   const [lines, setLines] = useState(initialLines)
-  const [lastSubmitStatus, setLastSubmitStatus] = useState(null)
   const onStateChangeRef = useRef(onStateChange)
 
   const [ruleInputMode, setRuleInputMode] = useState(() => {
@@ -661,7 +638,7 @@ export default function DerivationTable({
             setLineGateErrorNotice(index, LINE_GATE_MESSAGE)
             return
           }
-        } catch (err) {
+        } catch {
           setLineGateErrorNotice(index, LINE_GATE_MESSAGE)
           return
         }
@@ -682,20 +659,16 @@ export default function DerivationTable({
   }
 
   const handleStartOver = async () => {
-    if (isLocked || isAssignmentLocked) return
+    if (checker.isLocked || isAssignmentLocked) return
     const previousLines = lines
     const nextLines = buildFreshLines()
     setLines(nextLines)
-    setLastSubmitStatus(null)
-    setStatusBanner({ status: 'unanswered', message: '' })
+    checker.dismiss()
     try {
       await emitState(nextLines, { immediate: true })
     } catch {
       setLines(previousLines)
-      setStatusBanner({
-        status: 'malfunction',
-        message: 'Could not clear answer. Check your connection and try again.',
-      })
+      checker.report('malfunction', 'Could not clear answer. Check your connection and try again.')
     }
   }
 
@@ -709,75 +682,16 @@ export default function DerivationTable({
   ))
 
   // practice grades in the browser without spending a server attempt
-  const checkLocally = async (submissionData) => {
-    const validation = await checkDerivation(
-      { prems: premises, conc: proof?.conclusion, ruleset: proof?.ruleset },
-      submissionData.ans,
-      { ...(proof?.options || {}), notation }
-    )
-    const successstatus = validation?.successstatus || 'incorrect'
-    return {
-      validation,
-      successstatus,
-      rawScore: successstatus === 'correct' ? 100 : 0,
-      attempt: null,
-    }
-  }
+  const checkLocally = (submissionData) => checkDerivation(
+    { prems: premises, conc: proof?.conclusion, ruleset: proof?.ruleset },
+    submissionData.ans,
+    { ...(proof?.options || {}), notation }
+  )
 
-  const handleSubmit = async () => {
-    if (isAssignmentLocked) return
-    if (!hasStartedLine) return
-    setIsChecking(true)
-    try {
-      const submissionData = buildCurrentSubmission(lines)
-      const isRemote = shouldUseApiValidation(proof?.questionId)
-      const outcome = isRemote
-        ? await submitApiValidation({ assignmentQuestionId: proof?.questionId, submissionData })
-        : await checkLocally(submissionData)
-      const { validation, successstatus, rawScore, attempt } = outcome
-      const nextAttemptLimit = isRemote ? outcome.attemptLimit : attemptLimit
-      const nextAttempt = attempt ?? attemptCount + 1
-      setLastSubmitStatus(successstatus)
-      if (isRemote && typeof nextAttemptLimit === 'number') {
-        setAttemptLimit(nextAttemptLimit)
-      }
-      setAttemptCount((prev) => attempt ?? prev + 1)
-      onStateChangeRef.current?.(buildPersistedSubmissionState({
-        answerState: submissionData,
-        attemptCount: nextAttempt,
-        status: successstatus,
-        rawScore,
-      }))
-      if (isRemote) {
-        announceAssignmentSubmission({
-          assignmentQuestionId: proof?.questionId,
-          attempt,
-          attemptLimit: nextAttemptLimit,
-          isCorrect: successstatus === 'correct',
-          score: rawScore,
-        })
-      }
-      setStatusBanner({
-        status: successstatus,
-        message: validation?.message || validation?.transmessage || (successstatus === 'correct' ? 'Correct!' : 'Incorrect.'),
-      })
-      onAttempt?.({
-        attempt: nextAttempt,
-        attemptLimit: nextAttemptLimit,
-      })
-      if (successstatus === 'correct') {
-        onProofComplete?.(proof.id)
-      }
-    } catch (err) {
-      setStatusBanner({ status: 'malfunction', message: 'Error submitting answer' })
-      setLastSubmitStatus(null)
-    } finally {
-      setIsChecking(false)
-    }
+  const handleSubmit = () => {
+    if (hasStartedLine) checker.check(buildCurrentSubmission(lines), checkLocally)
   }
-
-  const isLocked = Number.isFinite(attemptLimit) && attemptCount >= attemptLimit
-  const submitDisabled = isLocked || isAssignmentLocked || !hasStartedLine
+  const lastSubmitStatus = ['correct', 'partial', 'incorrect'].includes(checker.status) ? checker.status : null
 
   // open fullscreen when user taps an input on the table. phones only (not tablets).
   const canOpenFullScreen = isPhone && !isFullScreen && typeof onOpenFullScreen === 'function'
@@ -793,23 +707,20 @@ export default function DerivationTable({
   const Wrapper = usesProblemFrame ? ProblemFrame : Box
   const scoreLabel = isPhone && isFullScreen
     ? getDerivationScoreLabel({
-        attemptCount,
-        attemptLimit,
-        currentQuestionScore,
-        isCurrentCorrect,
+        attemptCount: checker.attemptCount,
+        attemptLimit: checker.attemptLimit,
+        currentQuestionScore: score,
+        isCurrentCorrect: solved,
         lastSubmitStatus,
-        totalQuestions,
+        totalQuestions: total,
       })
     : null
   const actionButtons = (
     <ProblemSetButtons
+      checker={checker}
+      isIncomplete={!hasStartedLine}
       onCheck={handleSubmit}
       onStartOver={handleStartOver}
-      isChecking={isChecking}
-      isDisabled={submitDisabled}
-      align="flex-start"
-      attemptCount={attemptCount}
-      attemptLimit={attemptLimit}
       sx={isFullScreen ? { mt: 1 } : undefined}
       scoreLabel={scoreLabel}
     />
@@ -818,15 +729,10 @@ export default function DerivationTable({
   return (
     <Stack spacing={2} sx={isFullScreen ? DERIVATION_FULLSCREEN_STACK_SX : undefined}>
       <Wrapper {...(usesProblemFrame ? {
+        checker,
         expandForContent: true,
-        problemLabel,
         prompt: proof.description,
         promptSx: { fontSize: DERIVATION_PROMPT_FONT_SIZE },
-        isInstructorView,
-        onEditQuestion,
-        status,
-        message,
-        onCloseStatus,
         actionNode: actionButtons,
       } : { sx: getDerivationWrapperSx({ isFullScreen, hideActions }) })}>
         {isPhone && !isFullScreen && canOpenFullScreen ? (

@@ -5,13 +5,11 @@ import { formatJustification } from '@logic-app/logic-engine/justification-forma
 import {
   getIndexedLowerSymbols,
   getIndexedUpperSymbols,
-  getLeadingIndexedUpperSymbol,
-  isPropositionalSymbol,
   normalizeIndexedSymbols,
 } from '../../../lib/indexedSymbols.js'
+import { getLeftPart } from '../mui/translation/symbolizationKeyboard.js'
 
 const CONSTANT_POOL = 'abcdefghijklmnopqrstuvw'.split('')
-export const PREDICATE_VARIABLES = ['x', 'y', 'z']
 
 // provided is the describeProvidedJustification result fixed proof lines carry
 export function isDerivationFieldReadOnly(line, field) {
@@ -30,40 +28,6 @@ export function getProvidedJustificationPart(line) {
   if (provided.hasCitations) return 'citations'
   if (provided.hasRule) return 'rule'
   return null
-}
-
-export function getLeftPart(line) {
-  const s = typeof line === 'string' ? line : String(line ?? '')
-  const idx = s.search(/[=:]/)
-  return idx === -1 ? s.trim() : s.slice(0, idx).trim()
-}
-
-export function isPredicateLogicKey(symbolizationKey, allowIndexedSymbols = false) {
-  if (!Array.isArray(symbolizationKey) || symbolizationKey.length === 0) return false
-  return symbolizationKey.some((line) => {
-    const left = getLeftPart(line)
-    const normalizedLeft = normalizeIndexedSymbols(left)
-    const isConstantStyle = allowIndexedSymbols
-      ? /^[a-r](?:_[1-9][0-9]*)?$/.test(normalizedLeft)
-      : /^[a-w]$/.test(left)
-    const isPredicateStyle = /^[A-Z]/.test(left) && left.length > 1 && !(
-      allowIndexedSymbols && isPropositionalSymbol(left)
-    )
-    return isConstantStyle || isPredicateStyle
-  })
-}
-
-export function getPredicateLettersFromKey(symbolizationKey, allowIndexedSymbols = false) {
-  if (!Array.isArray(symbolizationKey) || symbolizationKey.length === 0) return []
-  const seen = new Set()
-  return symbolizationKey
-    .map((line) => {
-      const left = getLeftPart(line)
-      if (allowIndexedSymbols) return getLeadingIndexedUpperSymbol(left)
-      const match = left.match(/^[A-Z]+/)
-      return match ? match[0] : null
-    })
-    .filter((letter) => letter && !seen.has(letter) && (seen.add(letter), true))
 }
 
 export function getConstantLettersFromPrompt(promptText, count = 3) {
@@ -121,8 +85,6 @@ export const FITCH_ASSUMPTION_RULES = new Set(['AS', 'HYP'])
 export const ASSUMPTION_RULES = new Set([...HURLEY_ASSUMPTION_RULES, ...FITCH_ASSUMPTION_RULES])
 export const INDENT_END_RULES = new Set(['CP', 'IP'])
 export const MAX_INDENT_LEVEL = 8
-export const AUTO_CHECK_STORAGE_KEY = 'logic-app:autocheck-enabled'
-export const RULE_INPUT_MODE_KEY = 'logic-app:derivation-rule-input-mode'
 export const MOBILE_DERIVATION_PLACEHOLDER_MSG = 'Tap to open proof'
 
 export function formulasEqualNormally(a, b, normalizeForFallback, notation) {
