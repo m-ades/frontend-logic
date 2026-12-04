@@ -23,6 +23,7 @@ import {
 } from '../../../lib/derivationRules.js'
 import { getRulesetRestrictions } from '@logic-app/logic-engine/checkers/derivation-rule-restrictions.js'
 import { justParse } from '@logic-app/logic-engine/justification-parse.js'
+import { describeProvidedJustification } from '@logic-app/logic-engine/proofArgumentExtractionJustifications.js'
 import { useProblem } from '../ProblemContext.jsx'
 import {
   FITCH_ASSUMPTION_RULES,
@@ -34,7 +35,6 @@ import {
   formatJustificationDisplay,
   formatJustificationParts,
   getFitchScopeInfo,
-  getJustificationMeta,
   getOpenAssumptionDepths,
   getRuleFromJustification,
   isDerivationFieldReadOnly,
@@ -242,17 +242,14 @@ export default function DerivationTable({
     if (!line) return false
     const formulaFilled = (line.formula || '').trim().length > 0
     if (!formulaFilled) return false
-    const { hasLines, hasRule } = getJustificationMeta(line.justification)
-    if (!hasRule) return false
     const rule = getRuleFromJustification(line.justification).toUpperCase()
     if (!usesNestedSubderivations && INDENT_END_RULES.has(rule)) {
       const { ranges } = justParse(String(line.justification || ''))
       return ranges.length > 0
     }
-    if (hasLines) return true
-    if (!rule) return false
-    return activeAssumptionRules.has(rule)
-  }, [activeAssumptionRules, usesNestedSubderivations])
+    // also counts rules that cite no lines like =I and assumptions
+    return describeProvidedJustification(line.justification, activeLogicSystem).isComplete
+  }, [activeLogicSystem, usesNestedSubderivations])
   const [lineDrafts, setLineDrafts] = useState({})
   const pendingFocusRef = useRef(null)
   const effectiveLines = useMemo(
