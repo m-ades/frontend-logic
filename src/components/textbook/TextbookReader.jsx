@@ -1,42 +1,30 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import parse from 'html-react-parser'
 import { Alert, Box, Button } from '@mui/material'
-import DOMPurify from 'dompurify'
 import { useNavigate } from 'react-router-dom'
 import { isPlainLinkClick } from '@/utils/linkNavigation.js'
 import LoadingSpinner from '@/components/ui/LoadingSpinner.jsx'
 import TextbookLinkedPractices from '@/components/textbook/TextbookLinkedPractices.jsx'
-import { prepareTextbookHtml } from '@/components/textbook/prepareTextbookHtml.js'
 import { ensureTextbookStyles } from '@/components/textbook/textbookAssets.js'
-import { ensureMathJax, typesetMath } from '@/lib/mathJax.js'
 import {
+  getTextbookEntry,
   normalizeTextbookSlug,
   resolveTextbookAssetUrl,
 } from '@/components/textbook/textbookCatalog.js'
+import mathFontUrl from '@/components/textbook/fonts/textbook-math.woff2?url'
+import mathScriptFontUrl from '@/components/textbook/fonts/textbook-math-script.woff2?url'
+import '@/components/textbook/textbookMath.css'
 
-const PURIFY_CONFIG = {
-  USE_PROFILES: { html: true, mathMl: true, svg: true },
-  ADD_TAGS: [
-    'section', 'figure', 'figcaption', 'header', 'nav', 'aside', 'main',
-    'dfn', 'abbr', 'cite', 'q', 'mark', 'ruby', 'rt', 'rp',
-  ],
-  ADD_ATTR: [
-    'data-practice-widget-id', 'data-chapter', 'data-level', 'data-path',
-    'colspan', 'rowspan', 'scope', 'headers', 'abbr',
-    'mathvariant', 'displaystyle', 'columnspacing', 'rowspacing',
-    'columnlines', 'rowlines', 'frame', 'framespacing', 'columnalign',
-    'rowalign', 'columnwidth', 'width', 'height', 'viewBox', 'xmlns',
-    'aria-label', 'aria-hidden', 'aria-current', 'role', 'tabindex',
-    'lang', 'title', 'alt', 'loading',
-  ],
-  ALLOW_DATA_ATTR: true,
-  ALLOWED_URI_REGEXP:
-    /^(?:(?:(?:f|ht)tps?|mailto|tel|blob):|[^a-z]|[a-z+.\-]+(?:[^a-z+.\-:]|$)|\/)/i,
-}
-
-function sanitizeTextbookHtml(html) {
-  if (typeof html !== 'string') return ''
-  return DOMPurify.sanitize(html, PURIFY_CONFIG)
+function preloadMathFonts() {
+  for (const href of [mathFontUrl, mathScriptFontUrl]) {
+    if (document.querySelector(`link[href="${href}"]`)) continue
+    const link = document.createElement('link')
+    link.rel = 'preload'
+    link.as = 'font'
+    link.type = 'font/woff2'
+    link.href = href
+    link.crossOrigin = 'anonymous'
+    document.head.appendChild(link)
+  }
 }
 
 export default function TextbookReader({
@@ -68,7 +56,7 @@ export default function TextbookReader({
 
   useEffect(() => {
     ensureTextbookStyles()
-    ensureMathJax().catch(() => {})
+    preloadMathFonts()
   }, [])
 
   useEffect(() => {
@@ -107,18 +95,13 @@ export default function TextbookReader({
           )
         }
 
-        const rawHtml = await response.text()
+        const html = await response.text()
         if (cancelled) return
 
-        const prepared = prepareTextbookHtml(rawHtml, { linkBase, chapterSlug: slug })
-        const safe = sanitizeTextbookHtml(prepared)
-        setContent(safe)
+        // chapters are trimmed and sanitized by scripts/import-textbook.mjs and link to /textbook routes
+        setContent(html.replaceAll('href="/textbook/', `href="${linkBase}/`))
 
-        const titleMatch = rawHtml.match(/<title>([^<]+)<\/title>/i)
-        onMetaChangeRef.current?.({
-          slug,
-          title: titleMatch?.[1]?.split('‣')[0]?.trim() || slug,
-        })
+        onMetaChangeRef.current?.({ slug, title: getTextbookEntry(slug).pageTitle })
       } catch (err) {
         if (cancelled || err?.name === 'AbortError') return
         setError(err?.message || 'Unable to load textbook chapter.')
@@ -139,25 +122,20 @@ export default function TextbookReader({
     if (!content || !containerRef.current) return undefined
 
     const element = containerRef.current
-    const controller = new AbortController()
+    let cancelled = false
 
-    async function runTypeset() {
-      try {
-        await typesetMath([element], { signal: controller.signal })
-      } catch (typesetError) {
-        console.warn('MathJax typeset failed', typesetError)
-      }
-      if (controller.signal.aborted || !element.isConnected) return
-
+    // math glyph widths settle once the font is in so scroll after that
+    document.fonts.ready.then(() => {
+      if (cancelled || !element.isConnected) return
       const hash = scrollToId || window.location.hash?.replace(/^#/, '')
       if (!hash) return
       const target = element.querySelector(`#${CSS.escape(hash)}`)
       target?.scrollIntoView({ block: 'start', behavior: 'smooth' })
+    })
+
+    return () => {
+      cancelled = true
     }
-
-    runTypeset()
-
-    return () => controller.abort()
   }, [content, scrollToId])
 
   const handleClick = useCallback(
@@ -289,7 +267,7 @@ export default function TextbookReader({
           fontSize: '1rem',
           lineHeight: 1.7,
         },
-        '& img, & svg:not(mjx-container svg)': {
+        '& img': {
           maxWidth: '100%',
           height: 'auto',
         },
@@ -302,9 +280,6 @@ export default function TextbookReader({
         },
         '& a.ltx_ref, & a': {
           color: 'primary.main',
-        },
-        '& .hula-practice-slot': {
-          my: '1em',
         },
         '& table.ltx_tabular': {
           fontSize: '0.95rem',
@@ -328,10 +303,8 @@ export default function TextbookReader({
         },
       }}
     >
-      {content ? parse(content) : null}
+      {content ? <div dangerouslySetInnerHTML={{ __html: content }} /> : null}
       <TextbookLinkedPractices links={linkedPractices} textbookSlug={slug} />
     </Box>
   )
 }
-
-export { sanitizeTextbookHtml }

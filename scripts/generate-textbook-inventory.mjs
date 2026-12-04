@@ -10,30 +10,20 @@ const outPath = path.join(root, 'src/components/textbook/textbookInventory.json'
 
 const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'))
 const publicDir = path.join(root, 'public', manifest.assetBase)
-const bySlug = Object.fromEntries((manifest.entries || []).map((e) => [e.slug, e]))
-
-function inferKind(stem) {
-  if (stem === 'index') return 'cover'
-  if (stem === 'Chx1' || /^Chx\d+$/i.test(stem)) return 'preface'
-  if (/^Ptx\d+$/i.test(stem)) return 'backmatter'
-  if (/^Pt\d+$/i.test(stem)) return 'part'
-  if (/^A\d+[a-z]?$/i.test(stem)) return 'appendix'
-  if (/^Ch\d+$/i.test(stem)) return 'chapter'
-  return 'chapter'
-}
+const bySlug = Object.fromEntries(manifest.entries.map((e) => [e.slug, e]))
 
 const files = fs.readdirSync(publicDir).filter((f) => f.endsWith('.html')).sort()
 const inventory = {
-  generatedAt: new Date().toISOString(),
   assetBase: manifest.assetBase,
   files: files.map((file) => {
-    const slug = file.replace(/\.html$/i, '')
+    const slug = file.replace(/\.html$/, '')
     const entry = bySlug[slug]
-    const kind = entry?.kind || inferKind(slug)
-    let displayTitle = entry?.pageTitle || entry?.title || slug
-    if (slug === 'index') displayTitle = 'Cover & contents'
-    displayTitle = stripNumberPrefix(displayTitle) || displayTitle
-    return { slug, file, kind, displayTitle }
+    return {
+      slug,
+      file,
+      kind: entry ? entry.kind : 'cover',
+      displayTitle: stripNumberPrefix(entry ? entry.pageTitle : 'Cover & contents'),
+    }
   }),
 }
 

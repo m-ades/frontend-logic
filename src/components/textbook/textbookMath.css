@@ -1,0 +1,20 @@
+/* latin modern math subset so native mathml looks like the book on every device */
+@font-face {
+  font-family: 'Textbook Math';
+  src: url('./fonts/textbook-math.woff2') format('woff2');
+  font-display: block;
+}
+
+/* declared last so it wins for the roundhand script letters the book sets with mathrsfs */
+@font-face {
+  font-family: 'Textbook Math';
+  src: url('./fonts/textbook-math-script.woff2') format('woff2');
+  font-display: block;
+  unicode-range: U+1D49C-1D4CF, U+210A-210B, U+2110, U+2112, U+211B, U+212C, U+212F-2131, U+2133-2134, U+25C7;
+}
+
+.textbook-reader math {
+  font-family: 'Textbook Math', math;
+  /* matches the text x height the way mathjax scaled it */
+  font-size: 1.2em;
+}

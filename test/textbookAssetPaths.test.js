@@ -3,7 +3,7 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import test from 'node:test'
-import { rewriteAssetSrc, rewriteHref } from '../src/components/textbook/prepareTextbookHtml.js'
+import { rewriteHref } from '../src/components/textbook/prepareTextbookHtml.js'
 import { buildRuntimePaths } from '../src/runtime/sandboxRuntime.js'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
@@ -46,23 +46,19 @@ test('chapter navigation and static resources resolve in their respective namesp
   const staticPaths = [
     ...manifest.stylesheets,
     ...inventory.files.map(({ file }) => `${inventory.assetBase}/${file}`),
-    rewriteAssetSrc('bmlimages/forallxyyc-html-1.svg'),
-    rewriteHref('forallxyyc.pdf', '/textbook'),
   ]
   for (const pathname of staticPaths) {
     assert.equal(pathname.startsWith(`${manifest.assetBase}/`), true, pathname)
     assert.equal(existsSync(path.join(root, 'public', pathname)), true, pathname)
   }
-  for (const linkBase of ['/textbook', '/sandbox/student/textbook', '/sandbox/instructor/textbook']) {
-    assert.equal(rewriteHref('Ch7.html#Sx1', linkBase), `${linkBase}/Ch7#Sx1`)
-  }
+  assert.equal(rewriteHref('Ch7.html#Sx1', 'Ch6'), '/textbook/Ch7#Sx1')
 })
 
 test('legacy file links redirect to assets without redirecting app routes', () => {
   const redirect = config.redirects.find(({ destination }) => destination === `${manifest.assetBase}/:file`)
   assert.ok(redirect)
   const pattern = new RegExp(`^${redirect.source.replace(':file', '')}$`)
-  for (const filename of ['Ch6.html', 'index.html', 'bmlimages/forallxyyc-html-1.svg', 'forallxyyc.pdf']) {
+  for (const filename of ['Ch6.html', 'index.html', 'bmlimages/forallxyyc-html-1.svg']) {
     assert.equal(pattern.exec(`/textbook/${filename}`)?.[1], filename)
   }
   for (const pathname of ['/textbook', '/textbook/', '/textbook/Ch6', '/textbook/index']) {

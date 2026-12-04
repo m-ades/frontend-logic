@@ -18,7 +18,7 @@ const { outputFiles } = await build({
     },
   }],
 })
-const { typesetMath, typesetTex } = await import(
+const { typesetTex } = await import(
   `data:text/javascript;base64,${Buffer.from(outputFiles[0].text).toString('base64')}`
 )
 
@@ -40,37 +40,39 @@ beforeEach(() => {
 })
 
 afterEach(async () => {
-  await typesetMath([])
+  await flush()
   delete globalThis.window
 })
 
 const element = () => ({ isConnected: true, textContent: '' })
+// a skipped request resolves once everything queued before it has run
+const flush = () => typesetTex({ isConnected: false }, '')
 const deferred = () => {
   let resolve
   const promise = new Promise((done) => { resolve = done })
   return { promise, resolve }
 }
 
-test('chapter navigation releases old math and preserves the practice pane', async () => {
-  const practice = element()
-  const practiceController = new AbortController()
-  await typesetTex(practice, 'P', false, { signal: practiceController.signal })
+test('unmounted formulas release their math and keep the rest', async () => {
+  const kept = element()
+  const keptController = new AbortController()
+  await typesetTex(kept, 'P', false, { signal: keptController.signal })
 
   for (let index = 0; index < 40; index += 1) {
-    const chapter = element()
+    const formula = element()
     const controller = new AbortController()
-    await typesetMath([chapter], { signal: controller.signal })
-    assert.deepEqual(retained, new Set([practice, chapter]))
+    await typesetTex(formula, 'Q', true, { signal: controller.signal })
+    assert.deepEqual(retained, new Set([kept, formula]))
 
-    chapter.isConnected = false
+    formula.isConnected = false
     controller.abort()
-    await typesetMath([])
-    assert.deepEqual(retained, new Set([practice]))
+    await flush()
+    assert.deepEqual(retained, new Set([kept]))
   }
 
-  practice.isConnected = false
-  practiceController.abort()
-  await typesetMath([])
+  kept.isConnected = false
+  keptController.abort()
+  await flush()
   assert.equal(retained.size, 0)
 })
 
@@ -80,13 +82,12 @@ test('abandoned requests skip loading and leave their content untouched', async 
   controller.abort()
   delete globalThis.window
 
-  await typesetMath([abandoned], { signal: controller.signal })
   await typesetTex(abandoned, 'P', true, { signal: controller.signal })
-  await typesetMath([{ isConnected: false }])
+  await flush()
   assert.equal(abandoned.textContent, '')
 })
 
-test('abort during rendering clears late math before the next chapter starts', async () => {
+test('abort during rendering clears late math before the next formula starts', async () => {
   const previous = element()
   const next = element()
   const controller = new AbortController()
@@ -106,11 +107,11 @@ test('abort during rendering clears late math before the next chapter starts', a
     elements.forEach((item) => retained.add(item))
   }
 
-  const pending = typesetMath([previous], { signal: controller.signal })
+  const pending = typesetTex(previous, 'P', true, { signal: controller.signal })
   await started.promise
   previous.isConnected = false
   controller.abort()
-  const following = typesetMath([next])
+  const following = typesetTex(next, 'Q')
   assert.deepEqual(events, [['clear', previous], ['render', previous]])
 
   finish.resolve()
@@ -123,12 +124,12 @@ test('abort during rendering clears late math before the next chapter starts', a
 })
 
 test('an element disconnected during rendering releases its math without a signal', async () => {
-  const chapter = element()
+  const formula = element()
   runtime.typesetPromise = async () => {
-    chapter.isConnected = false
-    retained.add(chapter)
+    formula.isConnected = false
+    retained.add(formula)
   }
-  await typesetMath([chapter])
+  await typesetTex(formula, 'P')
   assert.equal(retained.size, 0)
 })
 
@@ -140,9 +141,9 @@ test('a failed render releases partial math and does not block later requests', 
     if (elements.includes(broken)) throw new Error('render failed')
   }
 
-  await assert.rejects(typesetMath([broken]), /render failed/)
+  await assert.rejects(typesetTex(broken, 'P'), /render failed/)
   assert.equal(retained.size, 0)
-  await typesetMath([next])
+  await typesetTex(next, 'Q')
   assert.deepEqual(retained, new Set([next]))
 })
 
@@ -159,7 +160,7 @@ test('cancelled queued formula updates cannot overwrite the newest formula', asy
   assert.deepEqual(retained, new Set([formula]))
 
   current.abort()
-  await typesetMath([])
+  await flush()
   assert.equal(retained.size, 0)
 })
 
