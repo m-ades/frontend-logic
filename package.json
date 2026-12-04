@@ -20,7 +20,7 @@
     "@emotion/styled": "^11.14.1",
     "@fontsource/geist-sans": "^5.2.5",
     "@js-temporal/polyfill": "^0.5.1",
-    "@logic-app/logic-engine": "file:vendor/logic-engine-c07c635274b1c1d11f60c253dee549d7a1d55cf5.tgz",
+    "@logic-app/logic-engine": "file:vendor/logic-engine-ec1be1d320c13a46847f8c616df9e3c796425bbd.tgz",
     "@mui/icons-material": "^7.3.5",
     "@mui/material": "^7.3.5",
     "@mui/styles": "^5.15.14",

@@ -46,7 +46,7 @@ function getRuleNames(ruleset, options = {}) {
   const includeHiddenAssumptions = Boolean(options.includeHiddenAssumptions)
   const hiddenAssumptionRule = ruleset.AS?.assumptionrule ? 'AS' : (ruleset.Hyp?.assumptionrule ? 'Hyp' : null)
   return Object.keys(ruleset)
-    .filter((rule) => rule !== 'Pr' && rule !== 'PR' && rule !== 'Ass' && rule !== 'AS' && rule !== 'Hyp')
+    .filter((rule) => rule !== 'Pr' && rule !== 'PR' && rule !== 'AS' && rule !== 'Hyp')
     .concat(includeHiddenAssumptions && hiddenAssumptionRule ? [hiddenAssumptionRule] : [])
     .filter((rule) => !ruleset[rule]?.hidden || (includeHiddenAssumptions && ruleset[rule]?.assumptionrule))
     .map((rule) => formatDerivationRuleName(rule))
