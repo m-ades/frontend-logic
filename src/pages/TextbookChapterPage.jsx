@@ -195,7 +195,19 @@ export default function TextbookChapterPage({
         direction="row"
         alignItems="center"
         spacing={0.75}
-        sx={{ flexShrink: 0, flexWrap: 'wrap', gap: 0.5 }}
+        sx={{
+          flexShrink: 0,
+          flexWrap: 'wrap',
+          gap: 0.5,
+          // phones scroll the whole page so keep chapter navigation under the sticky app bar
+          position: { xs: 'sticky', md: 'static' },
+          top: { xs: 57, sm: 65 },
+          zIndex: (t) => t.zIndex.appBar - 1,
+          bgcolor: 'background.default',
+          mx: { xs: -2, md: 0 },
+          px: { xs: 2, md: 0 },
+          py: { xs: 0.5, md: 0 },
+        }}
       >
         <Tooltip title="Back to Textbook">
           <IconButton

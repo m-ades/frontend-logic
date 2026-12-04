@@ -340,6 +340,10 @@ export default function TextbookReader({
         '& table.fitch td.fml-subproof': {
           width: '1px',
         },
+        // section jumps on phones land below the sticky app bar and chapter bar
+        '& [id]': {
+          scrollMarginTop: { xs: 99, sm: 107, md: 0 },
+        },
       }}
     >
       {content ? parse(content) : null}
