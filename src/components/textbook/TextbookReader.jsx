@@ -326,6 +326,10 @@ export default function TextbookReader({
         '& table.fitch td.fml-fmla': {
           whiteSpace: 'nowrap',
         },
+        // ios webkit sends every column after this zero width sr only column ~33 million px off screen
+        '& table.fitch td.fml-subproof': {
+          width: '1px',
+        },
       }}
     >
       {content ? parse(content) : null}
