@@ -10,7 +10,7 @@ import {
   SANDBOX_USER,
 } from '../sandbox/mockData.js'
 
-const STORAGE_KEY = 'logicapp_sandbox_state_v1'
+const STORAGE_KEY = 'logicapp_sandbox_state_v2'
 const SandboxContext = createContext(null)
 
 const readStoredState = () => {

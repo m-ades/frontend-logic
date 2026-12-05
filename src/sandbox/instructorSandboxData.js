@@ -54,6 +54,8 @@ export const INSTRUCTOR_SANDBOX_COURSE = {
   studentCount: 15,
   color: '#536DFE',
   role: 'instructor',
+  logicSystem: 'fitch',
+  logic_system: 'fitch',
   latePolicy: {
     enabled: true,
     maxDaysLate: 3,
@@ -153,21 +155,21 @@ const STUDENT_SCORES = [
 ]
 
 const ATTEMPT_MATRIX = [
-  [15, 14, 15],
-  [15, 14, 15],
-  [15, 14, 15],
-  [15, 14, 15],
-  [15, 14, 15],
-  [15, 14, 15],
-  [15, 14, 15],
-  [15, 14, 15],
-  [15, 14, 15],
-  [15, 14, 15],
-  [15, 14, 15],
-  [15, 14, 15],
-  [15, 14, 15],
-  [15, 14, 15],
-  [15, 14, 15],
+  [1, 1, 1],
+  [1, 2, 1],
+  [1, 1, 2],
+  [2, 1, 1],
+  [1, 2, 1],
+  [2, 2, 1],
+  [1, 2, 2],
+  [2, 1, 2],
+  [2, 2, 1],
+  [1, 2, 2],
+  [2, 3, 2],
+  [2, 2, 3],
+  [3, 2, 2],
+  [2, 3, 3],
+  [3, 3, 3],
 ]
 
 const LATE_MATRIX = [

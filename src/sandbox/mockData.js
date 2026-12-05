@@ -52,6 +52,8 @@ export const SANDBOX_COURSE = {
   createdAt: addDays(now, -14),
   studentCount: 1,
   color: '#536DFE',
+  logicSystem: 'fitch',
+  logic_system: 'fitch',
   latePolicy: {
     enabled: true,
     maxDaysLate: 7,

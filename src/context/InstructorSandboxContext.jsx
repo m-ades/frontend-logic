@@ -16,7 +16,7 @@ import {
 import { excludeNonStudents } from '../utils/GradebookUtils.js'
 import { formatChapterLabel, formatSubchapterLabel } from '../utils/chapterLabels.js'
 
-const STORAGE_KEY = 'logicapp_instructor_sandbox_state_v1'
+const STORAGE_KEY = 'logicapp_instructor_sandbox_state_v2'
 const InstructorSandboxContext = createContext(null)
 
 const isPlainObject = (value) => (
@@ -787,15 +787,13 @@ export function InstructorSandboxProvider({ children }) {
     let nextId = 1
     for (const student of students) {
       if (!student.submittedAssignments?.[assignmentId]) continue
-      const attemptCount = Math.min(
-        5,
-        Math.max(1, Number(student.attemptCounts?.[assignmentId]) || 1)
-      )
+      const studentAttempts = Math.max(1, Number(student.attemptCounts?.[assignmentId]) || 1)
       const grade = Number(student.grades?.[assignmentId])
       const submittedAt = student.submissionDates?.[assignmentId] || new Date().toISOString()
 
       proofs.forEach((proof, index) => {
         const questionId = proof.questionId ?? proof.id ?? `${assignmentId}-q-${index + 1}`
+        const attemptCount = Math.min(proof.attemptLimit ?? 3, studentAttempts)
         for (let attempt = 1; attempt <= attemptCount; attempt += 1) {
           const isFinal = attempt === attemptCount
           const score = Number.isFinite(grade)
