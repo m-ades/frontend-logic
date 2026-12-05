@@ -235,7 +235,9 @@ export default function TextbookReader({
       sx={{
         height: '100%',
         minHeight: 0,
-        overflow: 'auto',
+        overflowX: 'auto',
+        // phones scroll the page so a vertical scroller here makes ios bounce instead of scrolling
+        overflowY: { xs: 'hidden', md: 'auto' },
         px: { xs: '1rem', md: '1.5rem' },
         py: '1.25rem',
         bgcolor: 'background.paper',
@@ -271,9 +273,17 @@ export default function TextbookReader({
           maxWidth: '100%',
           height: 'auto',
         },
-        '& .bml-overflow-wrapper': {
+        // wide proofs and long formulas scroll on their own instead of the whole chapter, list items too since their paragraphs are inline
+        '& .bml-overflow-wrapper, & .ltx_para:has(> table.fitch), & .ltx_p:has(math), & li.ltx_item:has(math)': {
           overflowX: 'auto',
+          overflowY: 'hidden',
           maxWidth: '100%',
+        },
+        // keeps the item number latexml hangs 1.5em to the left inside the clipped box
+        '& li.ltx_item:has(math)': {
+          pl: '1.5em',
+          ml: '-1.5em',
+          maxWidth: 'none',
         },
         '& table': {
           maxWidth: '100%',
@@ -300,6 +310,14 @@ export default function TextbookReader({
         },
         '& table.fitch td.fml-fmla': {
           whiteSpace: 'nowrap',
+        },
+        // ios webkit sends every column after this zero width sr only column ~33 million px off screen
+        '& table.fitch td.fml-subproof': {
+          width: '1px',
+        },
+        // section jumps on phones land below the sticky app bar and chapter bar
+        '& [id]': {
+          scrollMarginTop: { xs: 99, sm: 107, md: 0 },
         },
       }}
     >

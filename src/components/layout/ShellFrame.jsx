@@ -106,8 +106,9 @@ export default function ShellFrame({
               pt: isWorksheetRoute || isImmersiveSplitRoute ? 2 : 3,
               backgroundColor: "background.default",
               minHeight: { xs: "100vh", md: 0 },
-              overflow: isTextbookRoute ? { xs: "auto", md: "hidden" } : "auto",
-              overflowX: "hidden",
+              // textbook phones scroll the page, a scroll box here would break the sticky chapter header
+              overflow: isTextbookRoute ? { xs: "visible", md: "hidden" } : "auto",
+              overflowX: isTextbookRoute ? { xs: "clip", md: "hidden" } : "hidden",
               minWidth: 0,
               display: isImmersiveSplitRoute ? "flex" : "block",
               flexDirection: isImmersiveSplitRoute ? "column" : undefined,
