@@ -291,20 +291,21 @@ export default function useDerivationAutoCheck({
 
   const looksGood = useMemo(() => {
     if (!enabled || !String(proof?.conclusion || '').trim()) return { ok: false, index: null }
-    const lastFilledIndex = lines
+    const filledIndexes = lines
       .map((line, index) => ({
         index,
         hasContent: index >= premises.length
           && Boolean((line?.formula || '').trim() || (line?.justification || '').trim()),
       }))
       .filter(({ hasContent }) => hasContent)
-      .at(-1)?.index
+      .map(({ index }) => index)
+    const lastFilledIndex = filledIndexes.at(-1)
     if (lastFilledIndex == null) return { ok: false, index: null }
     const lastFilled = lines[lastFilledIndex]
     if (!lastFilled || lastFilled.readOnly || !isLineComplete(lastFilled)) {
       return { ok: false, index: null }
     }
-    if (state.perLine[lastFilledIndex] !== 'ok') return { ok: false, index: null }
+    if (filledIndexes.some((index) => state.perLine[index] !== 'ok')) return { ok: false, index: null }
     const openAssumptionDepths = getEffectiveAssumptionDepths(lines)
     const resolved = isResolvedConclusionLine({
       line: lastFilled,
