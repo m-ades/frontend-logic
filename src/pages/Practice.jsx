@@ -47,22 +47,8 @@ export default function Practice() {
     [isSandbox, practiceQuery.data, sandboxData?.practices]
   )
   const courseStructure = useMemo(
-    () => buildCourseStructure(
-      practiceAssignments.map((assignment) => {
-        if (!isSandbox || !sandboxData?.isQuestionComplete) return assignment
-        const proofs = assignment.proofs || []
-        const answeredCount = proofs.filter((proof) => sandboxData.isQuestionComplete(proof.id)).length
-        return {
-          ...assignment,
-          question_count: Number(assignment.question_count) || proofs.length,
-          answered_count: answeredCount,
-        }
-      }),
-      'Practice',
-      logicSystem,
-      toActivity
-    ),
-    [isSandbox, practiceAssignments, sandboxData, logicSystem]
+    () => buildCourseStructure(practiceAssignments, 'Practice', logicSystem, toActivity),
+    [practiceAssignments, logicSystem]
   )
   const isLoadingPractice = isSandbox ? false : practiceQuery.isPending
 

@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { fetchJson, getActiveUserId } from '../utils/api.js'
 import { worksheetQuery } from './useWarmWorksheets.js'
 import { useAppRuntime } from './useAppRuntime.js'
+import { useActiveLogicSystem } from './useActiveLogicSystem.js'
 import { useProofState } from './useproofstate.js'
 import { ASSIGNMENT_SUBMISSION_EVENT } from '../utils/submissionRuntime.js'
 import { DEFAULT_LOGIC_SYSTEM, normalizeLogicSystem } from '../lib/logicSystems.js'
@@ -58,7 +59,16 @@ export function useSandboxWorksheet(assignmentId) {
   const { isInstructor, sandbox, instructorSandbox } = useAppRuntime()
   const store = isInstructor ? instructorSandbox : sandbox
   const assignment = isInstructor ? store?.getActivity?.(assignmentId) : store?.getAssignment?.(assignmentId)
-  const worksheet = useMemo(() => (assignment ? { ...assignment, proofs: assignment.proofs || [] } : null), [assignment])
+  const courseLogicSystem = useActiveLogicSystem()
+  // proofs take the course system the same way live worksheets do
+  const worksheet = useMemo(() => (assignment ? {
+    ...assignment,
+    isLocked: Boolean(assignment.isLocked || assignment.submissionsClosed),
+    proofs: (assignment.proofs || []).map((proof) => ({
+      ...proof,
+      logicSystem: logicSystemForQuestionType(proof.type, courseLogicSystem),
+    })),
+  } : null), [assignment, courseLogicSystem])
   const getQuestionState = store?.getQuestionState ?? (() => null)
   const isQuestionComplete = store?.isQuestionComplete ?? (() => false)
   const [currentProofIndex, setCurrentProofIndex] = useState(0)

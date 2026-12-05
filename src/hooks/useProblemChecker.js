@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { localCheck } from '../lib/logic-engine/common.js'
 import { useProblem } from '../components/problems/ProblemContext.jsx'
+import { getNotation } from '../lib/logicSystems.js'
 import { announceAssignmentSubmission, buildPersistedSubmissionState, shouldUseApiValidation, submitApiValidation } from '../utils/submissionRuntime.js'
 
 const DEFAULT_MESSAGES = { correct: 'Correct!', partial: 'Partially correct.', incorrect: 'Incorrect.' }
@@ -50,11 +51,15 @@ export function useProblemChecker({
   const dismiss = useCallback(() => show('unanswered', ''), [])
 
   const gradeWithEngine = async (submission) => {
+    // question options beat the caller's and the course system beats both, the order validateLogicProblem uses
+    const engineOptions = problem.logicSystem
+      ? { ...options, ...question?.options, logicSystem: problem.logicSystem, notation: getNotation(problem.logicSystem) }
+      : options
     const result = await localCheck({
       myanswer: answer,
       myproblemtype: problem.type,
       myquestion: question,
-      options,
+      options: engineOptions,
       getAnswer: () => submission,
       getIndicatorStatus: () => ({ savestatus: 'unsaved' }),
       setIndicator: () => {},

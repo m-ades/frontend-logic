@@ -2,15 +2,13 @@ import { withQuestionProgress } from './sandboxProgress.js'
 import { createContext, useContext, useEffect, useMemo, useState } from 'react'
 import {
   SANDBOX_COURSE,
-  SANDBOX_RECENT_ACTIVITY,
   getSandboxAssignments,
-  getSandboxClassroomAnalytics,
-  getSandboxGradebookSummary,
   getSandboxPractices,
   SANDBOX_USER,
 } from '../sandbox/mockData.js'
+import { buildGradebookSummary, buildStudentDashboard, isPastDue } from '../sandbox/sandboxAnalytics.js'
 
-const STORAGE_KEY = 'logicapp_sandbox_state_v1'
+const STORAGE_KEY = 'logicapp_sandbox_state_v2'
 const SandboxContext = createContext(null)
 
 const readStoredState = () => {
@@ -23,31 +21,50 @@ const readStoredState = () => {
   }
 }
 
-const createInitialState = () => ({
-  activeCourseId: SANDBOX_COURSE.id,
-  questionStates: {},
-  completedQuestionIds: [],
-})
-
-const assignmentBaseScore = (assignment) => (
-  assignment.proofs.length > 0 ? assignment.total_points / assignment.proofs.length : 0
-)
-
-const numericTimestamp = (value) => {
-  const parsed = Number(value)
-  return Number.isFinite(parsed) ? parsed : null
+// the seed pulls in the checkers so it only loads once someone opens the sandbox
+const createInitialState = async () => {
+  const { buildSandboxSeed } = await import('../sandbox/sandboxSeed.js')
+  const sessionStart = Date.now()
+  return { activeCourseId: SANDBOX_COURSE.id, sessionStart, ...buildSandboxSeed(sessionStart) }
 }
 
-const hasSubmittedProof = (proof) => {
-  const attemptCount = Number(proof?.attemptCount)
-  return (
-    Number.isFinite(attemptCount) && attemptCount > 0
-  ) || proof?.lastStatus != null || Number.isFinite(Number(proof?.rawScore))
+// answered and completed count submissions the way the live assignment list does
+const withProgress = (activity, questionStates) => {
+  const proofs = activity.proofs.map((proof) => {
+    const saved = questionStates[proof.id] || {}
+    return {
+      ...proof,
+      attemptCount: Number(saved.attemptCount) || 0,
+      rawScore: Number(saved.rawScore) || 0,
+      activeMs: Number(saved.activeMs) || 0,
+      lastSubmissionAt: saved.lastSubmissionAt,
+    }
+  })
+  const submitted = proofs.filter((proof) => proof.attemptCount > 0)
+  return {
+    ...activity,
+    proofs,
+    question_count: proofs.length,
+    answered_count: submitted.length,
+    attempted: submitted.length > 0,
+    completed: submitted.length === proofs.length,
+    submitted_at: submitted.length > 0 ? new Date(Math.max(...submitted.map((proof) => proof.lastSubmissionAt))).toISOString() : null,
+    // the server refuses student submissions past the cutoff so the demo locks the sheet instead
+    submissionsClosed: isPastDue(activity),
+  }
 }
 
 export function SandboxProvider({ children }) {
-  const [state, setState] = useState(() => readStoredState() || createInitialState())
+  const [state, setState] = useState(readStoredState)
 
+  useEffect(() => {
+    if (!state) createInitialState().then(setState)
+  }, [state])
+
+  return state ? <SandboxStore state={state} setState={setState}>{children}</SandboxStore> : null
+}
+
+function SandboxStore({ state, setState, children }) {
   useEffect(() => {
     if (typeof window === 'undefined') return
     window.sessionStorage.setItem(STORAGE_KEY, JSON.stringify(state))
@@ -63,141 +80,47 @@ export function SandboxProvider({ children }) {
   )
 
   const assignments = useMemo(
-    () => getSandboxAssignments().map((assignment) => {
-      const proofs = assignment.proofs.map((proof) => {
-        const saved = questionStateMap[proof.id] || {}
-        return {
-          ...proof,
-          attemptCount: Number(saved.attemptCount) || 0,
-          lastStatus: saved.lastStatus ?? null,
-          rawScore: Number.isFinite(Number(saved.rawScore)) ? Number(saved.rawScore) : null,
-          activeMs: Number(saved.activeMs) || 0,
-          completedAt: numericTimestamp(saved.completedAt),
-          lastTouchedAt: numericTimestamp(saved.lastTouchedAt),
-        }
-      })
-      const questionCount = proofs.length
-      const answeredCount = proofs.filter((proof) => completedQuestionIds.has(proof.id)).length
-      const attemptedProofs = proofs.filter((proof) => hasSubmittedProof(proof))
-      const attemptTimestamps = attemptedProofs
-        .map((proof) => proof.lastTouchedAt)
-        .filter((value) => Number.isFinite(value))
-      const completionTimestamps = proofs
-        .map((proof) => proof.completedAt)
-        .filter((value) => Number.isFinite(value))
-      const completed = questionCount > 0 && answeredCount === questionCount
-      const attempted = attemptedProofs.length > 0
-      return {
-        ...assignment,
-        proofs,
-        question_count: questionCount,
-        answered_count: answeredCount,
-        attempted_count: attemptedProofs.length,
-        attempted,
-        completed,
-        submitted_at: attempted && attemptTimestamps.length > 0 ? new Date(Math.max(...attemptTimestamps)).toISOString() : null,
-        completed_at: completed && completionTimestamps.length > 0 ? new Date(Math.max(...completionTimestamps)).toISOString() : null,
-      }
-    }),
-    [completedQuestionIds, questionStateMap]
+    () => getSandboxAssignments(state.sessionStart).map((assignment) => withProgress(assignment, questionStateMap)),
+    [questionStateMap, state.sessionStart]
   )
 
   const assignmentsById = useMemo(
     () => new Map(assignments.map((assignment) => [String(assignment.id), assignment])),
     [assignments]
   )
-  const practices = useMemo(() => getSandboxPractices(), [])
+  const practices = useMemo(
+    () => getSandboxPractices().map((practice) => withProgress(practice, questionStateMap)),
+    [questionStateMap]
+  )
   const practicesById = useMemo(
     () => new Map(practices.map((practice) => [String(practice.id), practice])),
     [practices]
   )
 
+  // a grade row exists from the first submission like the live assignment_grades table, each question is worth 100 points
   const grades = useMemo(
-    () => assignments.map((assignment) => {
-      const pointsPerQuestion = assignmentBaseScore(assignment)
-      const rawScore = assignment.proofs.reduce((sum, proof) => {
-        const proofScore = Number(proof?.rawScore)
-        if (!Number.isFinite(proofScore)) return sum
-        return sum + (Math.max(0, Math.min(100, proofScore)) / 100) * pointsPerQuestion
-      }, 0)
-      const isCompleted = assignment.completed === true
+    () => assignments.filter((assignment) => assignment.attempted).map((assignment) => {
+      const score = assignment.proofs.reduce((sum, proof) => sum + proof.rawScore, 0)
       return {
         assignment_id: assignment.id,
         max_score: assignment.total_points,
-        raw_score: rawScore,
-        final_score: rawScore,
-        graded_at: isCompleted ? assignment.completed_at : null,
-        graded_by: isCompleted ? 'sandbox-checker' : null,
+        raw_score: score,
+        final_score: score,
+        graded_at: assignment.submitted_at,
+        graded_by: 'sandbox-checker',
         Assignment: assignment,
       }
     }),
     [assignments]
   )
 
-  const metrics = useMemo(() => {
-    const totalAssignments = assignments.length
-    const totalQuestions = assignments.reduce((sum, assignment) => sum + assignment.question_count, 0)
-    const completedAssignments = assignments.filter((assignment) => assignment.completed).length
-    const completedQuestions = assignments.reduce((sum, assignment) => sum + assignment.answered_count, 0)
-    const totalPossiblePoints = grades.reduce((sum, grade) => sum + (Number(grade?.max_score) || 0), 0)
-    const totalEarnedPoints = grades.reduce((sum, grade) => sum + (Number(grade?.final_score ?? grade?.raw_score) || 0), 0)
-    const averageScore = totalPossiblePoints > 0
-      ? (totalEarnedPoints / totalPossiblePoints) * 100
-      : 0
+  const { dashboardAnalytics, dashboardGradebookSummary } = useMemo(() => {
+    const now = Date.now()
     return {
-      totalAssignments,
-      totalQuestions,
-      completedAssignments,
-      completedQuestions,
-      averageScore,
-      completionPercent: totalQuestions > 0 ? (completedQuestions / totalQuestions) * 100 : 0,
+      dashboardAnalytics: buildStudentDashboard(assignments, grades, now),
+      dashboardGradebookSummary: buildGradebookSummary(assignments, grades, now),
     }
   }, [assignments, grades])
-
-  const dashboardAnalytics = useMemo(() => {
-    const classroomAnalytics = getSandboxClassroomAnalytics()
-    const dynamicUpcoming = classroomAnalytics.assignments.upcomingList
-      .map((item) => {
-        const assignment = assignmentsById.get(String(item.id))
-        return assignment ? {
-          id: assignment.id,
-          title: assignment.title,
-          due_at: assignment.due_at,
-        } : item
-      })
-      .slice(0, 2)
-    const gradedAssignments = grades.filter((grade) => grade.graded_at != null || grade.graded_by != null)
-    const submittedAssignmentIds = gradedAssignments.map((grade) => grade.assignment_id)
-    const finishedAssignments = assignments.filter((assignment) => (
-      !assignment.is_locked && assignment.proofs.length > 0 &&
-      assignment.proofs.every((proof) => proof.attemptCount > 0)
-    ))
-    const assignmentTimes = finishedAssignments
-      .map((assignment) => ({
-        assignment_id: assignment.id,
-        title: assignment.title,
-        minutes: assignment.proofs.reduce((sum, proof) => sum + proof.activeMs, 0) / 60000,
-        last_worked_at: assignment.submitted_at,
-      }))
-      .sort((a, b) => new Date(b.last_worked_at) - new Date(a.last_worked_at))
-
-    return {
-      assignments: {
-        ...classroomAnalytics.assignments,
-        completed: finishedAssignments.length,
-        upcomingList: dynamicUpcoming,
-      },
-      assignmentTimes,
-      submittedAssignmentIds,
-      assignmentGrades: grades.map((grade) => ({
-        assignment_id: grade.assignment_id,
-        max_score: grade.max_score,
-        final_score: grade.final_score,
-        raw_score: grade.raw_score,
-        Assignment: grade.Assignment,
-      })),
-    }
-  }, [assignments, assignmentsById, grades])
 
   const updateQuestionState = (questionId, nextState) => {
     setState((prev) => withQuestionProgress(prev, questionId, nextState, { trackTime: true }))
@@ -207,10 +130,6 @@ export function SandboxProvider({ children }) {
     setState((prev) => withQuestionProgress(prev, questionId, undefined, { complete: true, trackTime: true }))
   }
 
-  const resetSandbox = () => {
-    setState(createInitialState())
-  }
-
   const value = {
     user: SANDBOX_USER,
     courses: [SANDBOX_COURSE],
@@ -218,10 +137,8 @@ export function SandboxProvider({ children }) {
     assignments,
     practices,
     grades,
-    metrics,
     dashboardAnalytics,
-    dashboardGradebookSummary: getSandboxGradebookSummary(),
-    recentActivity: SANDBOX_RECENT_ACTIVITY,
+    dashboardGradebookSummary,
     getAssignment: (assignmentId) => (
       assignmentsById.get(String(assignmentId))
       || practicesById.get(String(assignmentId))
@@ -234,7 +151,6 @@ export function SandboxProvider({ children }) {
     setActiveCourseId: (courseId) => {
       setState((prev) => ({ ...prev, activeCourseId: courseId }))
     },
-    resetSandbox,
   }
 
   return (
