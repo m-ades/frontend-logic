@@ -11,7 +11,7 @@ function isMathJaxReady() {
 }
 
 // owns the safe mathjax runtime and serializes typesetting
-export function ensureMathJax() {
+function ensureMathJax() {
   if (isMathJaxReady()) return Promise.resolve(window.MathJax)
   if (readyPromise) return readyPromise
   if (typeof window === 'undefined' || typeof document === 'undefined') {
@@ -71,27 +71,23 @@ disconnected elements and aborted requests are skipped before mutation
 aborting releases retained math after active work finishes
 failures reject the request without blocking later work
 */
-function queueTypeset(elements, prepare, signal) {
-  const requested = (elements || []).filter(Boolean)
+export function typesetTex(element, tex, display = true, { signal } = {}) {
   typesetQueue = typesetQueue.catch(() => {}).then(async () => {
-    if (signal?.aborted || !requested.some((element) => element.isConnected)) return
+    if (signal?.aborted || !element.isConnected) return
     const mathJax = await ensureMathJax()
-    if (signal?.aborted) return
-    const connected = requested.filter((element) => element.isConnected)
-    if (!connected.length) return
+    if (signal?.aborted || !element.isConnected) return
 
-    const clear = () => mathJax.typesetClear?.(connected)
+    const clear = () => mathJax.typesetClear([element])
     clear()
     try {
-      prepare?.()
-      await mathJax.typesetPromise(connected)
+      element.textContent = display ? `\\[${tex}\\]` : `\\(${tex}\\)`
+      await mathJax.typesetPromise([element])
     } catch (error) {
       clear()
       throw error
     }
 
-    const removed = connected.filter((element) => signal?.aborted || !element.isConnected)
-    if (removed.length) mathJax.typesetClear?.(removed)
+    if (signal?.aborted || !element.isConnected) clear()
     if (signal && !signal.aborted) {
       signal.addEventListener('abort', () => {
         typesetQueue = typesetQueue.catch(() => {}).then(clear)
@@ -99,14 +95,4 @@ function queueTypeset(elements, prepare, signal) {
     }
   })
   return typesetQueue
-}
-
-export function typesetMath(elements, { signal } = {}) {
-  return queueTypeset(elements, undefined, signal)
-}
-
-export function typesetTex(element, tex, display = true, { signal } = {}) {
-  return queueTypeset([element], () => {
-    element.textContent = display ? `\\[${tex}\\]` : `\\(${tex}\\)`
-  }, signal)
 }

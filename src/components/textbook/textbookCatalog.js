@@ -1,10 +1,12 @@
 import textbookManifest from './textbookManifest.json'
 
+const COVER = { slug: 'index', file: 'index.html', pageTitle: 'Cover & contents', kind: 'cover' }
+
 const aliasMap = {
-  ...(textbookManifest.slugAliases || {}),
   'chapter-1': 'Ch1',
   preface: 'Chx1',
   cover: 'index',
+  index: 'index',
 }
 
 export function getTextbookManifest() {
@@ -13,7 +15,7 @@ export function getTextbookManifest() {
 
 export function normalizeTextbookSlug(rawSlug) {
   if (rawSlug === undefined) {
-    return textbookManifest.defaultSlug || 'Ch1'
+    return textbookManifest.defaultSlug
   }
   if (typeof rawSlug !== 'string') return null
 
@@ -23,7 +25,7 @@ export function normalizeTextbookSlug(rawSlug) {
   if (aliasMap[trimmed.toLowerCase()]) return aliasMap[trimmed.toLowerCase()]
 
   // Accept case variants of known slugs (Linux-safe canonical casing).
-  const entries = textbookManifest.entries || []
+  const { entries } = textbookManifest
   const exact = entries.find((entry) => entry.slug === trimmed)
   if (exact) return exact.slug
 
@@ -35,65 +37,18 @@ export function normalizeTextbookSlug(rawSlug) {
     return normalizeTextbookSlug(trimmed.replace(/\.html$/i, ''))
   }
 
-  return trimmed === 'index' ? 'index' : null
+  return null
 }
 
 export function getTextbookEntry(slug) {
   const normalized = normalizeTextbookSlug(slug)
-  if (normalized === 'index') {
-    return {
-      slug: 'index',
-      file: 'index.html',
-      title: 'Cover & contents',
-      pageTitle: 'Cover & contents',
-      kind: 'cover',
-      prev: null,
-      next: 'Chx1',
-    }
-  }
-  const entries = textbookManifest.entries || []
+  if (normalized === 'index') return COVER
+  const { entries } = textbookManifest
   return entries.find((entry) => entry.slug === normalized) || null
 }
 
-export function getTextbookNeighbors(slug) {
-  const entry = getTextbookEntry(slug)
-  if (!entry) {
-    return { prev: null, next: null, entry: null }
-  }
-
-  const resolveNeighbor = (neighborSlug) => {
-    if (!neighborSlug) return null
-    return getTextbookEntry(neighborSlug) || { slug: neighborSlug, title: neighborSlug }
-  }
-
-  return {
-    entry,
-    prev: resolveNeighbor(entry.prev),
-    next: resolveNeighbor(entry.next),
-  }
-}
-
 export function listTextbookNavItems() {
-  const cover = {
-    slug: 'index',
-    file: 'index.html',
-    title: 'Cover & contents',
-    pageTitle: 'Cover & contents',
-    kind: 'cover',
-    label: 'Cover & contents',
-    partSlug: null,
-    prev: null,
-    next: 'Chx1',
-    hasPracticeExercises: false,
-    hasMath: false,
-  }
-
-  const entries = (textbookManifest.entries || []).map((entry) => ({
-    ...entry,
-    label: entry.pageTitle || entry.title,
-  }))
-
-  return [cover, ...entries]
+  return [COVER, ...textbookManifest.entries].map((entry) => ({ ...entry, label: entry.pageTitle }))
 }
 
 /**
