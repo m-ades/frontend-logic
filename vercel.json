@@ -38,7 +38,7 @@
       ]
     },
     {
-      "source": "/(.*)",
+      "source": "/((?!assets/|fonts/|landing/|textbook-assets/).*)",
       "headers": [
         {
           "key": "Cache-Control",
