@@ -1,4 +1,4 @@
-import { getSandboxAssignments, getSandboxPractices } from './mockData.js'
+import { CLASSMATE_SCORES, getSandboxAssignments, getSandboxPractices } from './mockData.js'
 
 const EASTERN = 'America/New_York'
 const INSTRUCTOR_ASSIGNMENT_DAY_OFFSETS = [-21, -14, -7]
@@ -136,24 +136,6 @@ export const getInstructorSandboxPractices = () => getSandboxPractices().map((pr
   }
 })
 
-const STUDENT_SCORES = [
-  [96, 94, 95],
-  [95, 93, 92],
-  [94, 92, 91],
-  [93, 91, 90],
-  [92, 90, 89],
-  [88, 86, 85],
-  [87, 85, 84],
-  [86, 84, 83],
-  [85, 83, 82],
-  [84, 82, 81],
-  [78, 76, 75],
-  [77, 75, 74],
-  [76, 74, 73],
-  [67, 65, 63],
-  [56, 54, 52],
-]
-
 const ATTEMPT_MATRIX = [
   [1, 1, 1],
   [1, 2, 1],
@@ -190,8 +172,8 @@ const LATE_MATRIX = [
   [false, false, true],
 ]
 
-const PRACTICE_ATTEMPT_TOTALS = [8, 11, 10, 9]
-const PRACTICE_COMPLETION_TOTALS = [8, 7, 10, 6]
+const PRACTICE_ATTEMPT_TOTALS = [11, 10, 9]
+const PRACTICE_COMPLETION_TOTALS = [9, 7, 6]
 
 const buildPracticeMatrix = (practiceCount) => (
   Array.from({ length: 15 }, (_, studentIndex) => (
@@ -208,7 +190,7 @@ const buildPracticeMatrix = (practiceCount) => (
 
 const PRACTICE_MATRIX = buildPracticeMatrix(getSandboxPractices().length)
 
-export const INSTRUCTOR_SANDBOX_STUDENTS = STUDENT_SCORES.map((scores, index) => {
+export const INSTRUCTOR_SANDBOX_STUDENTS = CLASSMATE_SCORES.map((scores, index) => {
   const assignments = getInstructorSandboxAssignments()
   const practices = getInstructorSandboxPractices()
   const studentNumber = index + 1

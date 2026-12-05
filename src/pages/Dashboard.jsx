@@ -158,10 +158,9 @@ export default function Dashboard() {
     const unlockedSummary = gradebookSummary?.length
       ? gradebookSummary.filter((a) => a.is_locked === false)
       : []
-    // sandbox charts use fixed sample dates
     const scoredSummary = unlockedSummary.filter((assignment) => (
       Number(assignment.total_points ?? gradeMap.get(assignment.id)?.max_score) > 0 &&
-      (sandbox || isPastDue(gradeMap.get(assignment.id)?.Assignment ?? assignment))
+      isPastDue(gradeMap.get(assignment.id)?.Assignment ?? assignment)
     ))
     const timeline =
       scoredSummary.length > 0
@@ -238,21 +237,12 @@ export default function Dashboard() {
         : analyticsData?.assignments?.total ?? gradebookSummary?.length ?? grades?.length ?? 0
     const completedCount = analyticsData?.assignments?.completed ?? 0
     let overallPercent = null
-    if (sandbox) {
-      const totalPossiblePoints = (grades || []).reduce((sum, grade) => sum + (Number(grade?.max_score) || 0), 0)
-      const totalEarnedPoints = (grades || []).reduce(
-        (sum, grade) => sum + (Number(grade?.final_score ?? grade?.raw_score) || 0),
-        0
-      )
-      overallPercent = totalPossiblePoints > 0 ? (totalEarnedPoints / totalPossiblePoints) * 100 : 0
-    } else {
-      let scoresForAverage = assignmentPercents.map((a) => a.percent)
-      if (scoresForAverage.length > 0) {
-        if (scoresForAverage.length >= 3) {
-          scoresForAverage = [...scoresForAverage].sort((a, b) => a - b).slice(2)
-        }
-        overallPercent = scoresForAverage.reduce((s, p) => s + p, 0) / scoresForAverage.length
+    let scoresForAverage = assignmentPercents.map((a) => a.percent)
+    if (scoresForAverage.length > 0) {
+      if (scoresForAverage.length >= 3) {
+        scoresForAverage = [...scoresForAverage].sort((a, b) => a - b).slice(2)
       }
+      overallPercent = scoresForAverage.reduce((s, p) => s + p, 0) / scoresForAverage.length
     }
     const classAverage =
       hasClassAvgWithDrop
@@ -265,7 +255,7 @@ export default function Dashboard() {
               ? (vals.reduce((sum, v) => sum + v, 0) / vals.length) * 100
               : null
           })()
-    const lowestScores = [...(sandbox ? assignmentPercents : assignmentPercents)]
+    const lowestScores = [...assignmentPercents]
       .sort((a, b) => a.percent - b.percent)
       .slice(0, 2)
     const lowestGrade = lowestScores[0] ?? null

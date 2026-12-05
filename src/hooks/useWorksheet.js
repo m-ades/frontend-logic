@@ -63,6 +63,7 @@ export function useSandboxWorksheet(assignmentId) {
   // proofs take the course system the same way live worksheets do
   const worksheet = useMemo(() => (assignment ? {
     ...assignment,
+    isLocked: Boolean(assignment.isLocked || assignment.submissionsClosed),
     proofs: (assignment.proofs || []).map((proof) => ({
       ...proof,
       logicSystem: logicSystemForQuestionType(proof.type, courseLogicSystem),

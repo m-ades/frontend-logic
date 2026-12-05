@@ -1,41 +1,14 @@
-const addDays = (date, days) => {
-  const next = new Date(date)
-  next.setDate(next.getDate() + days)
-  return next.toISOString()
-}
+const DAY_MS = 24 * 60 * 60 * 1000
+const addDays = (date, days) => new Date(new Date(date).getTime() + days * DAY_MS).toISOString()
 
-const now = new Date()
-const SANDBOX_SESSION_START_KEY = 'logicapp_sandbox_started_at_v2'
-const ASSIGNMENT_DAY_OFFSETS = [0, 3, 7]
+// due dates count from the visit start so a fresh demo always lands mid semester
+const ASSIGNMENT_DAY_OFFSETS = [-9, -2, 4]
 
-const cloneProofs = (proofs = []) => proofs.map((proof) => ({ ...proof }))
+const BASIC_RULES = ['AS', 'R', '∧I', '∧E', '∨I', '∨E', '→I', '→E', '↔I', '↔E', '¬I', '¬E', 'X', 'IP']
+const ADDITIONAL_RULES = [...BASIC_RULES, 'DS', 'MT', 'DNE', 'LEM', 'DeM']
+const FOL_RULES = [...BASIC_RULES, '∀E', '∀I', '∃I', '∃E']
 
-const cloneActivitiesWithOffsets = (items = [], offsets = []) => {
-  const sessionStart = getSandboxSessionStart()
-  return items.map((item, index) => ({
-    ...item,
-    due_at: addDays(sessionStart, offsets[index] ?? ((index + 1) * 7)),
-    proofs: cloneProofs(item.proofs),
-  }))
-}
-
-export const ensureSandboxSessionStart = () => {
-  if (typeof window === 'undefined') return now
-  try {
-    const raw = window.sessionStorage.getItem(SANDBOX_SESSION_START_KEY)
-    if (raw) {
-      const parsed = new Date(raw)
-      if (!Number.isNaN(parsed.getTime())) return parsed
-    }
-    const created = new Date()
-    window.sessionStorage.setItem(SANDBOX_SESSION_START_KEY, created.toISOString())
-    return created
-  } catch {
-    return now
-  }
-}
-
-export const getSandboxSessionStart = () => ensureSandboxSessionStart()
+const withProofDefaults = (proofs) => proofs.map((proof) => ({ questionId: proof.id, attemptLimit: 3, ...proof }))
 
 export const SANDBOX_USER = {
   id: 'sandbox-student',
@@ -49,16 +22,10 @@ export const SANDBOX_COURSE = {
   code: 'LOGIC-DEMO',
   semester: 'Demo Session',
   status: 'current',
-  createdAt: addDays(now, -14),
-  studentCount: 1,
+  studentCount: 16,
   color: '#536DFE',
   logicSystem: 'fitch',
   logic_system: 'fitch',
-  latePolicy: {
-    enabled: true,
-    maxDaysLate: 7,
-    penalty: 20,
-  },
   gradingScale: [
     { letter: 'A', minPercent: 90, maxPercent: 100, color: '#10b981' },
     { letter: 'B', minPercent: 80, maxPercent: 89, color: '#6366f1' },
@@ -68,727 +35,352 @@ export const SANDBOX_COURSE = {
   ],
 }
 
-export const SANDBOX_DASHBOARD_SERIES = [
-  { name: 'Wk 1', score: 72, avg: 69 },
-  { name: 'Wk 2', score: 78, avg: 71 },
-  { name: 'Wk 3', score: 84, avg: 74 },
-  { name: 'Wk 4', score: 88, avg: 76 },
+// percent per assignment for the demo student's classmates, the instructor demo grades the same class
+export const CLASSMATE_SCORES = [
+  [96, 94, 95],
+  [95, 93, 92],
+  [94, 92, 91],
+  [93, 91, 90],
+  [92, 90, 89],
+  [88, 86, 85],
+  [87, 85, 84],
+  [86, 84, 83],
+  [85, 83, 82],
+  [84, 82, 81],
+  [78, 76, 75],
+  [77, 75, 74],
+  [76, 74, 73],
+  [67, 65, 63],
+  [56, 54, 52],
 ]
 
-export const SANDBOX_RECENT_ACTIVITY = [
-  { id: 'activity-1', title: 'Completed a symbolic translation question', detail: 'Foundations Check-In', when: 'Today' },
-  { id: 'activity-2', title: 'Unlocked derivation practice', detail: 'Translation to Proof', when: 'Yesterday' },
-  { id: 'activity-3', title: 'Viewed updated grades summary', detail: 'Mixed Review', when: '2 days ago' },
+const derivation = (id, description, premises, conclusion, allow) => ({
+  id,
+  type: 'derivation',
+  description,
+  premises,
+  conclusion,
+  ruleset: { allow },
+})
+
+const ADDITIONAL_PROMPT = 'Give a proof for the following argument. You may use the basic rules and the additional rules for TFL.'
+const BASIC_PROMPT = 'Give a proof for the following argument, using the basic rules for TFL.'
+const FOL_PROMPT = 'Give a proof for the following argument, using the basic rules for FOL.'
+const TFL_TRANSLATION_PROMPT = 'Using the symbolization key given, symbolize this English sentence in TFL.'
+const MURDER_KEY = [
+  'A: Mister Ace was murdered',
+  'B: The butler did it',
+  'C: The cook did it',
+  'D: The Duchess is lying',
+  'E: Mister Edge was murdered',
+  'F: The murder weapon was a frying pan',
 ]
 
-export const SANDBOX_ASSIGNMENTS = [
+const SANDBOX_ASSIGNMENTS = [
   {
     id: 'sandbox-assignment-1',
-    course_id: SANDBOX_COURSE.id,
     title: 'Assignment 1',
-    description: 'Basic Concepts and Symbolization in Propositional Logic',
-    chapter: 1,
-    subchapter: '1.1',
-    due_at: addDays(now, 3),
-    kind: 'homework',
-    is_locked: false,
-    total_points: 300,
+    description: 'Semantic concepts',
+    chapter: 3,
+    subchapter: '12',
     proofs: [
+      // exercise 12.E.4 on section 12.3 equivalence
       {
-        id: 'sandbox-q-1',
-        questionId: 'sandbox-q-1',
-        type: 'multiple-choice',
-        attemptLimit: 3,
-        multipleChoice: {
-          prompt: "<div class=instructions>In this problem, we will check our understanding of the following key concepts.</div><div style='background-color: #f9f9f9; border: 2px solid #2196F3; padding: 15px; border-radius: 4px; margin-top: 20px; color: #333;'>A <strong>valid</strong> argument is an argument in which it is impossible for the conclusion to be false, given that the premises are true.<br><br>A <strong>sound</strong> argument is a <strong>valid</strong> argument that has true premises.<br><br>Validity is often misunderstood because it is defined in terms of possibility, not actual truth. An argument is not <strong>valid</strong> simply because its premises and conclusion are true; even arguments with false premises and false conclusions can be <strong>valid</strong>. What matters is this: in a <strong>valid</strong> deductive argument, it is impossible for the premises to be true and the conclusion to be false at the same time. If you find an argument with true premises and a false conclusion, then the argument is invalid.</div><div>Use your knowledge of the definitions of validity and soundness to determine which of the following statements are true. Select all that apply.</div>",
-          subquestions: [
-            {
-              prompt: 'Select all that apply.',
-              choices: [
-                'If every statement in an argument is true, then the argument must be valid.',
-                'If the premises of an argument make the conclusion likely to be true, then the argument is valid.',
-                'A sound argument cannot have any false premises.',
-                'An argument with some false premises and a false conclusion can still be valid.',
-                'If an argument is valid, then its premises must be true in actuality.',
-                'The first step in testing an argument for validity is determining whether the premises are actually true.',
-                'It is proper to describe an argument itself as true or false.',
-              ],
-              multiSelect: true,
-              answerIndices: [2, 3],
-            },
-          ],
+        id: 'fx-a1-q1',
+        type: 'truth-table',
+        description: 'Use a complete truth table to determine whether these two sentences are logically equivalent.',
+        truthTable: {
+          kind: 'equivalence',
+          statements: ['A ∨ (B ∧ C)', '(A ∨ B) ∧ (A ∨ C)'],
+          options: { question: true, partialcredit: true },
         },
+        partialCredit: true,
       },
+      // exercise 12.C.5 on section 12.5 validity
       {
-        id: 'sandbox-q-2',
-        questionId: 'sandbox-q-2',
-        type: 'multiple-choice',
-        attemptLimit: 3,
-        multipleChoice: {
-          prompt: "<div class=instructions>In this problem, we will check our understanding of the following key concepts.</div><div style='background-color: #f9f9f9; border: 2px solid #2196F3; padding: 15px; border-radius: 4px; margin-top: 20px; color: #333;'>A <strong>valid</strong> argument is an argument in which it is impossible for the conclusion to be false, given that the premises are true.<br><br>A <strong>sound</strong> argument is a <strong>valid</strong> argument that has true premises.<br><br>Validity is often misunderstood because it is defined in terms of possibility, not actual truth. An argument is not <strong>valid</strong> simply because its premises and conclusion are true; even arguments with false premises and false conclusions can be <strong>valid</strong>. What matters is this: in a <strong>valid</strong> deductive argument, it is impossible for the premises to be true and the conclusion to be false at the same time. If you find an argument with true premises and a false conclusion, then the argument is invalid.</div><div>Select the correct evaluations of the following argument. (Select all that apply.)</div><div>Shakespeare was French, and Shakespeare was a writer. Therefore, Shakespeare is a French writer.</div>",
-          subquestions: [
-            {
-              prompt: 'Select all the correct evaluations.',
-              choices: [
-                'Shakespeare was neither French nor a writer. Therefore, the above argument is invalid.',
-                'Since the conclusion is false, the argument is invalid.',
-                'The argument is valid because if both premises were true, the conclusion would have been true.',
-                'The argument is not sound because it is not valid.',
-                'The argument is not sound because the premises are not true.',
-              ],
-              multiSelect: true,
-              answerIndices: [2, 4],
-            },
-          ],
+        id: 'fx-a1-q2',
+        type: 'truth-table',
+        description: 'Use a complete truth table to determine whether this argument is valid or invalid. If it is invalid, mark a row that shows it.',
+        truthTable: {
+          kind: 'argument',
+          statements: ['(B ∧ A) → C', '(C ∧ A) → B', '(C ∧ B) → A'],
+          options: { question: true, partialcredit: true, highlightWitnessRow: true },
         },
+        partialCredit: true,
       },
+      // argument of exercise 5.G.2 tested for validity as in section 12.5
       {
-        id: 'sandbox-q-3',
-        questionId: 'sandbox-q-3',
-        type: 'symbolic-translation',
-        attemptLimit: 3,
-        answer: 'M⊃D',
-        translation: {
-          prompt: '<div class=instructions>Symbolize the following English-language sentence into a well-formed formula with the symbolization key provided. <br> <strong> Note: </strong> Each well-formed formula is case-sensitive, so be sure to use the exact capitalization of the symbol to receive proper credit.</div><div>Michelle goes to the concert only if Daniel plays piano at the concert.</div>',
-          symbolizationKey: [
-            'M = Michelle goes to the concert',
-            'D = Daniel plays the piano at the concert',
-          ],
-          options: { pred: false, hints: true, notation: 'hurley' },
+        id: 'fx-a1-q3',
+        type: 'combo-translation-truth-table',
+        answer: { argument: 'R ∨ S / R → D / S → C // D ∨ C' },
+        comboTranslationTruthTable: {
+          prompt: 'Symbolize the argument in TFL, then use a complete truth table to determine whether it is valid.\n\n"It will either rain or snow on Tuesday. If it rains, Neville will be sad. If it snows, Neville will be cold. Therefore, Neville will either be sad or cold on Tuesday."\n\nSymbolization key:\nR: It rains on Tuesday\nS: It snows on Tuesday\nD: Neville is sad on Tuesday\nC: Neville is cold on Tuesday',
+          options: { partialcredit: true },
         },
+        partialCredit: true,
       },
     ],
   },
   {
     id: 'sandbox-assignment-2',
-    course_id: SANDBOX_COURSE.id,
     title: 'Assignment 2',
-    description: 'Truth Table and Natural Deduction in Propositional Logic',
-    chapter: 1,
-    subchapter: '1.2',
-    due_at: addDays(now, 6),
-    kind: 'homework',
-    is_locked: false,
-    total_points: 500,
+    description: 'Additional rules for TFL',
+    chapter: 4,
+    subchapter: '19',
     proofs: [
+      // exercises 19.B.1 to 19.B.4
+      derivation('fx-a2-q1', ADDITIONAL_PROMPT, ['E ∨ F', 'F ∨ G', '¬F'], 'E ∧ G', ADDITIONAL_RULES),
+      derivation('fx-a2-q2', ADDITIONAL_PROMPT, ['M ∨ (N → M)'], '¬M → ¬N', ADDITIONAL_RULES),
+      derivation('fx-a2-q3', ADDITIONAL_PROMPT, ['(M ∨ N) ∧ (O ∨ P)', 'N → P', '¬P'], 'M ∧ O', ADDITIONAL_RULES),
+      derivation('fx-a2-q4', ADDITIONAL_PROMPT, ['(X ∧ Y) ∨ (X ∧ Z)', '¬(X ∧ D)', 'D ∨ M'], 'M', ADDITIONAL_RULES),
+      // exercise 19.A.2
       {
-        id: 'sandbox-q-4',
-        questionId: 'sandbox-q-4',
-        type: 'single-row-truth-table',
-        logicSystem: 'hurley',
-        attemptLimit: 3,
-        description: '<div class=instructions>Complete a line of the truth table for the following compound statement, given the truth value assignment to its component statements. And, determine whether the compound statement is true or false.</div> <div>Values for G, H, and I are true. <br> Values for M, N, and O are false.</div>',
-        singleRowTruthTable: {
-          prompt: '<div class=instructions>Complete a line of the truth table for the following compound statement, given the truth value assignment to its component statements. And, determine whether the compound statement is true or false.</div> <div>Values for G, H, and I are true. <br> Values for M, N, and O are false.</div>',
-          statement: '~(G • ~O)',
-          interpretation: { G: true, O: false },
-        },
-      },
-      {
-        id: 'sandbox-q-5',
-        questionId: 'sandbox-q-5',
-        type: 'truth-table',
-        logicSystem: 'hurley',
-        attemptLimit: 3,
-        description: 'Complete the truth table for the given argument below to determine whether it is valid or not.',
-        truthTable: {
-          kind: 'argument',
-          lefts: ['P ≡ ~Q', '~(Q • ~P)'],
-          right: 'P ⊃ Q',
-          options: { question: true, partialcredit: true },
-        },
-        partialCredit: true,
-      },
-      {
-        id: 'sandbox-q-6',
-        questionId: 'sandbox-q-6',
-        type: 'combo-translation-truth-table',
-        attemptLimit: 3,
-        answer: {
-          argument: '~E ∨ ~L //~(E ∨ L)',
-        },
-        comboTranslationTruthTable: {
-          prompt: 'Symbolize the given argument in propositional logic and complete the truth table for it to determine whether it is valid or not.\n\nNote: The argument should be entered as a single line. Use "/" to denote separate premises, and "//" to denote the conclusion. For example, "A ⊃ B / A // B".\n\n"Either the Eiffel Tower or the Statue of Liberty was not completed in the 19th century. Therefore, it is not the case that either the Eiffel Tower or the Statue of Liberty was completed in the 19th century."\n\nE = The Eiffel Tower was completed in the 19th century\nL = The Statue of Liberty was completed in the 19th century',
-          options: { partialcredit: true },
-        },
-        partialCredit: true,
-      },
-      {
-        id: 'sandbox-q-9',
-        questionId: 'sandbox-q-9',
-        type: 'derivation',
-        logicSystem: 'hurley',
-        attemptLimit: 3,
-        description: '<div class=instruction>Prove the conclusion of the following argument using only one of the four rules introduced in Chapter 7.1, and apply it just once.</div>',
-        premises: ['~B ∨ [(H ⊃ M) • (S ⊃ T)]', '~~B'],
-        conclusion: '(H ⊃ M) • (S ⊃ T)',
-        ruleset: { allow: ['Pr', 'MP', 'MT', 'DS', 'HS'] },
-      },
-      {
-        id: 'sandbox-q-10',
-        questionId: 'sandbox-q-10',
-        type: 'derivation',
-        logicSystem: 'hurley',
-        attemptLimit: 3,
-        description: '<div class=instruction>Derive the conclusion from the premises of each argument using conditional proof (CP) and the eighteen rules of inference and replacement.</div> <div> <strong> Note: </strong> To get the full mark, you must use at least one conditional proof in your derivation in this problem set.</div>',
-        premises: ['A ⊃ B', '(A • B) ⊃ C'],
-        conclusion: 'A ⊃ C',
-        ruleset: { allow: ['Pr', 'MP', 'MT', 'DS', 'HS', 'Simp', 'Add', 'Conj', 'CD', 'DM', 'Dist', 'Assoc', 'Com', 'DN', 'Trans', 'Impl', 'Equiv', 'Exp', 'Taut', 'CP', 'ACP'], requireAny: ['CP'] },
+        id: 'fx-a2-q5',
+        type: 'proof-argument-extraction',
+        prompt: 'The following proof is missing its citations (rule and line numbers). Add them wherever they are required, then write down the argument that corresponds to the proof.',
+        prems: ['L ↔ ¬O', 'L ∨ ¬O'],
+        lines: ['¬L', '¬O', 'L', '⊥', '¬¬L', 'L'],
+        justifications: ['', '', '', '', '', ''],
+        assumptionScopes: [{ start: 0, end: 3 }],
+        ruleset: { allow: ADDITIONAL_RULES },
       },
     ],
   },
   {
     id: 'sandbox-assignment-3',
-    course_id: SANDBOX_COURSE.id,
     title: 'Assignment 3',
-    description: 'Concepts, Symbolization and Natural Deduction in Predicate Logic',
-    chapter: 2,
-    subchapter: '2.1',
-    due_at: addDays(now, 10),
-    kind: 'homework',
-    is_locked: false,
-    total_points: 400,
+    description: 'Basic rules for FOL',
+    chapter: 7,
+    subchapter: '36',
     proofs: [
+      // exercise 24.B.2
       {
-        id: 'sandbox-q-7',
-        questionId: 'sandbox-q-7',
-        type: 'multiple-choice',
-        attemptLimit: 3,
-        multipleChoice: {
-          prompt: 'Indicate whether each statement is True (T) or False (F).',
-          subquestions: [
-            {
-              prompt: "If you are using a conditional proof sequence to prove a conditional whose consequent is also a conditional, then you can use another conditional proof sequence, within the scope of the original sequence, to obtain the conditional's consequent.",
-              choices: ['True', 'False'],
-              answerIndex: 0,
-            },
-          ],
-        },
-      },
-      {
-        id: 'sandbox-q-8',
-        questionId: 'sandbox-q-8',
-        type: 'multiple-choice',
-        attemptLimit: 3,
-        multipleChoice: {
-          prompt: 'Indicate whether each statement is True (T) or False (F).',
-          subquestions: [
-            {
-              prompt: 'An indented indirect proof sequence must begin with an explicit contradiction having the form p • ~p.',
-              choices: ['True', 'False'],
-              answerIndex: 1,
-            },
-          ],
-        },
-      },
-      {
-        id: 'sandbox-q-11',
-        questionId: 'sandbox-q-11',
+        id: 'fx-a3-q1',
         type: 'symbolic-translation',
-        attemptLimit: 3,
-        answer: '(∀x)((Cx ∨ Bx) ⊃ (Dx • Px)) ⊃ (∃x)(Fx • ~(Sx ∨ Ix))',
+        answer: '∀x(S(x) → ¬K(x))',
         translation: {
-          prompt: '<div class=instructions>Symbolize the following statement into predicate logic. </div>\n<p> <strong>Note:</strong> When symbolizing the English statement, avoid using the negation sign (~) before quantifiers.</p>\n\n<br>\n<div style="border: 1px #f9f9f9; padding: 10px; width: 600px; text-align: center;background-color: #F6F4FF; border-radius: 5px;">\n\nEven if all the chefs and bakers are diligent and precise, some foodies will be neither satisfied nor impressed.</div>',
+          prompt: 'Using the following symbolization key, where the domain is all people, symbolize this sentence in FOL.',
+          sentence: 'No spy knows the combination to the safe.',
           symbolizationKey: [
-            'Cx: x is a chef',
-            'Bx: x is a baker',
-            'Dx: x is diligent',
-            'Px: x is precise',
-            'Fx: x is a foodie',
-            'Sx: x is satisfied',
-            'Ix: x is impressed',
+            'K(x): x knows the combination to the safe',
+            'S(x): x is a spy',
+            'V(x): x is a vegetarian',
+            'h: Hofthor',
+            'i: Ingmar',
           ],
-          options: { pred: true, hints: true, notation: 'hurley' },
+          options: { pred: true, hints: true },
         },
       },
+      // exercise 36.E.2
+      derivation('fx-a3-q2', FOL_PROMPT, ['∀x(A(x) → B(x))', '∃xA(x)'], '∃xB(x)', FOL_RULES),
+      // exercise 36.C for Barbara from exercise 24.A.1
+      derivation('fx-a3-q3', 'Barbara: All G are F. All H are G. So: All H are F. Give a proof for its symbolization in FOL, using the basic rules for FOL.', ['∀x(G(x) → F(x))', '∀x(H(x) → G(x))'], '∀x(H(x) → F(x))', FOL_RULES),
+      // argument of exercise 24.D.1 proved with the rules of chapter 36
       {
-        id: 'sandbox-q-12',
-        questionId: 'sandbox-q-12',
-        type: 'derivation',
-        logicSystem: 'hurley',
-        attemptLimit: 3,
-        description: '<div class=instruction>Derive the conclusion from the premises of each argument using the 18 rules of inference and replace and five new rules: UI (Universal Instantiation), UG (Universal Generalization), EI (Existential Instantiation), EG (Existential Generalization), and QN (Quantifier Negation).</div> <div> <strong> Note: </strong> Do not use conditional or indirect proof.',
-        premises: ['(∀x)(Fx ⊃ Gx)', '~(∀x)Hx ∨ (∀x)Fx', '~(∀x)Gx'],
-        conclusion: '(∃x)~Hx',
-        ruleset: { deny: ['CP', 'IP'], allow: ['Pr', 'MP', 'MT', 'DS', 'HS', 'Simp', 'Add', 'Conj', 'CD', 'DM', 'Dist', 'Assoc', 'Com', 'DN', 'Trans', 'Impl', 'Equiv', 'Exp', 'Taut', 'UI', 'UG', 'EI', 'EG', 'QN'] },
+        id: 'fx-a3-q4',
+        type: 'combo-translation-derivation',
+        answer: { argument: 'L(a) / ∀x(L(x) → H(x)) // H(a)' },
+        comboTranslationDerivation: {
+          prompt: 'Symbolize the argument in FOL, then give a proof for it using the basic rules for FOL.\n\n"Willard is a logician. All logicians wear funny hats. So Willard wears a funny hat."\n\nDomain: people\nSymbolization key:\nL(x): x is a logician\nH(x): x wears a funny hat\na: Willard',
+          ruleset: { allow: FOL_RULES },
+        },
       },
     ],
   },
 ]
 
-export const getSandboxAssignments = () => (
-  cloneActivitiesWithOffsets(SANDBOX_ASSIGNMENTS, ASSIGNMENT_DAY_OFFSETS)
-)
-
-export const SANDBOX_PRACTICES = [
+const SANDBOX_PRACTICES = [
   {
     id: 'sandbox-practice-1',
-    course_id: SANDBOX_COURSE.id,
-    title: 'Conceptual Understanding',
-    description: '',
-    chapter: 1,
-    subchapter: '1.1',
-    kind: 'practice',
-    is_locked: false,
-    total_points: 500,
+    title: 'Connectives',
+    description: 'Symbolizing English sentences in TFL',
+    chapter: 2,
+    subchapter: '5',
     proofs: [
+      // exercise 5.A.6 on section 5.6 unless
       {
-        id: 'sandbox-practice-1-q-1',
-        questionId: 'sandbox-practice-1-q-1',
+        id: 'fx-p1-q1',
         type: 'multiple-choice',
-        attemptLimit: 3,
         multipleChoice: {
-          prompt: "<div class=instructions>Identify the premises and the conclusion of each argument below.</div><div><strong>Note:</strong> The premises and conclusion of an argument in English may not be presented as declarative sentences. However, when you extract the premises and the conclusion, they must be written as complete declarative sentences. Also note that indicator words such as because, since, and therefore are not part of a premise or conclusion.</div><div>The search was conducted without a warrant, and no exigent circumstances were present. The Fourth Amendment prohibits unreasonable searches under such conditions. Consequently, the evidence obtained during the search must be suppressed.</div>",
+          prompt: 'Symbolization key:\nM: Those creatures are men in suits\nC: Those creatures are chimpanzees\nG: Those creatures are gorillas\n\n"Unless those creatures are men in suits, they are either chimpanzees or they are gorillas."',
           subquestions: [
             {
-              prompt: 'Select all premises.',
-              choices: [
-                '1. The search was conducted without a warrant.',
-                '2. The evidence obtained during the search must be suppressed.',
-                '3. No exigent circumstances were present.',
-                '4. The Fourth Amendment prohibits unreasonable searches under such conditions.',
-              ],
-              multiSelect: true,
-              answerIndices: [0, 2, 3],
-            },
-            {
-              prompt: 'Select the conclusion.',
-              choices: [
-                '1. The search was conducted without a warrant.',
-                '2. The evidence obtained during the search must be suppressed.',
-                '3. No exigent circumstances were present.',
-                '4. The Fourth Amendment prohibits unreasonable searches under such conditions.',
-              ],
-              answerIndex: 1,
-            },
-          ],
-        },
-      },
-      {
-        id: 'sandbox-practice-1-q-2',
-        questionId: 'sandbox-practice-1-q-2',
-        type: 'multiple-choice',
-        attemptLimit: 3,
-        multipleChoice: {
-          prompt: 'Indicate whether each statement is True (T) or False (F).',
-          subquestions: [
-            {
-              prompt: 'The last indented line of a conditional proof sequence should always be the antecedent of the conditional you are trying to prove.',
-              choices: ['True', 'False'],
-              answerIndex: 1,
-            },
-          ],
-        },
-      },
-      {
-        id: 'sandbox-practice-1-q-3',
-        questionId: 'sandbox-practice-1-q-3',
-        type: 'multiple-choice',
-        attemptLimit: 3,
-        multipleChoice: {
-          prompt: "<div class=instructions>In this problem, we will check our understanding of the following key concepts.</div><div style='background-color: #f9f9f9; border: 2px solid #2196F3; padding: 15px; border-radius: 4px; margin-top: 20px; color: #333;'>A <strong>statement</strong> is a declarative sentence that can be either true or false.<br><br>The truth or falsity of a <strong>statement</strong> is called its <strong>truth value</strong>.</div><div>Consider the following sentences. Select all that are statements. (Select all that apply.)</div>",
-          subquestions: [
-            {
-              prompt: 'Select all that are statements.',
-              choices: [
-                'Marsupials are neither reptiles nor amphibians.',
-                "I promised my sister I'd pick her up today.",
-                'Sit down and eat your green salad!',
-                'Sunsets are spectacular sights.',
-                'Murder is wrong.',
-                'Are poodles dogs?',
-                'Excuse me?',
-                'Awesome!',
-                "Don't worry.",
-                'The present king of France is bald.',
-              ],
-              multiSelect: true,
-              answerIndices: [0, 1, 3, 4, 9],
-            },
-          ],
-        },
-      },
-      {
-        id: 'sandbox-practice-1-q-4',
-        questionId: 'sandbox-practice-1-q-4',
-        type: 'multiple-choice',
-        attemptLimit: 3,
-        multipleChoice: {
-          prompt: '<div class=instructions>Use your knowledge of <strong>truth tables</strong>, <strong>classifying statements</strong>, and <strong>comparing statements</strong> to determine which of the following statements are correct. Select all that apply.</div>',
-          subquestions: [
-            {
-              prompt: 'Select all that are true.',
-              choices: [
-                'Every self-contradictory statement is false.',
-                'The conjunction of a contradiction and a tautology is a contingent statement.',
-                'In a truth table for a contradiction, the main column contains at least one T and at least one F.',
-                'In a truth table for a contingent statement, the main column contains at least one T and at least one F.',
-              ],
-              multiSelect: true,
-              answerIndices: [0, 3],
-            },
-          ],
-        },
-      },
-      {
-        id: 'sandbox-practice-1-q-5',
-        questionId: 'sandbox-practice-1-q-5',
-        type: 'multiple-choice',
-        attemptLimit: 3,
-        multipleChoice: {
-          prompt: '<div class=instructions>Use your knowledge of the definitions of <strong>argument</strong>, <strong>statement</strong>, <strong>truth values</strong>, <strong>validity</strong>, and <strong>soundness</strong> to determine which of the following statements are true. <em>Check all that apply.</em></div>',
-          subquestions: [
-            {
-              prompt: 'Select all that are true.',
-              choices: [
-                'A sound deductive argument cannot have any false premises.',
-                'If an argument has false premises and a false conclusion, then the argument could be valid.',
-                'Any argument with true premises must be a good argument.',
-                'It is proper to call an argument either true or false.',
-              ],
+              prompt: 'Which of these are acceptable symbolizations of the sentence? Select all that apply.',
+              choices: ['M ∨ (C ∨ G)', '¬M → (C ∨ G)', 'M → (C ∨ G)', '(C ∨ G) → M'],
               multiSelect: true,
               answerIndices: [0, 1],
             },
           ],
         },
       },
+      // exercise 5.A.4
+      {
+        id: 'fx-p1-q2',
+        type: 'symbolic-translation',
+        answer: '¬(C ∨ G)',
+        translation: {
+          prompt: TFL_TRANSLATION_PROMPT,
+          sentence: 'Those creatures are neither gorillas nor chimpanzees.',
+          symbolizationKey: [
+            'M: Those creatures are men in suits',
+            'C: Those creatures are chimpanzees',
+            'G: Those creatures are gorillas',
+          ],
+          options: { pred: false, hints: true },
+        },
+      },
+      // exercise 5.B.5
+      {
+        id: 'fx-p1-q3',
+        type: 'symbolic-translation',
+        answer: 'C → D',
+        translation: {
+          prompt: TFL_TRANSLATION_PROMPT,
+          sentence: 'The cook did it only if the Duchess is lying.',
+          symbolizationKey: MURDER_KEY,
+          options: { pred: false, hints: true },
+        },
+      },
+      // exercise 5.B.8
+      {
+        id: 'fx-p1-q4',
+        type: 'symbolic-translation',
+        answer: 'A ↔ ¬E',
+        translation: {
+          prompt: TFL_TRANSLATION_PROMPT,
+          sentence: 'Mister Ace was murdered if and only if Mister Edge was not murdered.',
+          symbolizationKey: MURDER_KEY,
+          options: { pred: false, hints: true },
+        },
+      },
+      // exercise 5.C.6
+      {
+        id: 'fx-p1-q5',
+        type: 'symbolic-translation',
+        answer: '(E₁ ∧ E₂) ∧ ¬(S₁ ∨ S₂)',
+        translation: {
+          prompt: TFL_TRANSLATION_PROMPT,
+          sentence: 'Both Ava and Harrison are electricians, but neither of them find it satisfying.',
+          symbolizationKey: [
+            'E₁: Ava is an electrician',
+            'E₂: Harrison is an electrician',
+            'F₁: Ava is a firefighter',
+            'F₂: Harrison is a firefighter',
+            'S₁: Ava is satisfied with her career',
+            'S₂: Harrison is satisfied with his career',
+          ],
+          options: { pred: false, hints: true },
+        },
+      },
     ],
   },
   {
     id: 'sandbox-practice-2',
-    course_id: SANDBOX_COURSE.id,
-    title: 'Symbolic Translations',
-    description: '',
-    chapter: 1,
-    subchapter: '1.2',
-    kind: 'practice',
-    is_locked: false,
-    total_points: 500,
+    title: 'Partial truth tables',
+    description: 'Testing sentences one line at a time',
+    chapter: 3,
+    subchapter: '15',
     proofs: [
+      // worked example of section 15.1 including the values it leaves open
       {
-        id: 'sandbox-practice-2-q-1',
-        questionId: 'sandbox-practice-2-q-1',
-        type: 'symbolic-translation',
-        attemptLimit: 3,
-        answer: 'P⊃C',
-        translation: {
-          prompt: '<div class=instructions>Symbolize the following English-language sentence into a well-formed formula with the symbolization key provided. <br> <strong> Note: </strong> Each well-formed formula is case-sensitive, so be sure to use the exact capitalization of the symbol to receive proper credit.</div><div> Being elected President of the United States is a sufficient condition for being the Commander-in-Chief.</div>',
-          symbolizationKey: [
-            'P = Being elected President of the United States',
-            'C = Being the Commander-in-Chief',
-          ],
-          options: { pred: false, hints: true, notation: 'hurley' },
+        id: 'fx-p2-q1',
+        type: 'partial-truth-table',
+        partialTruthTable: {
+          prompt: 'This partial truth table shows that the sentence is not a tautology. Fill in every value that the false main connective forces with T or F, and write U where the value is not determined.',
+          statement: '(U ∧ T) → (S ∧ W)',
+          row: [null, null, null, 'F', null, null, null],
         },
       },
+      // exercise 15.D.10
       {
-        id: 'sandbox-practice-2-q-2',
-        questionId: 'sandbox-practice-2-q-2',
-        type: 'symbolic-translation',
-        attemptLimit: 3,
-        answer: '(T•B)∨(~C•~M)',
-        translation: {
-          prompt: '<div class=instructions>Symbolize the following English-language sentence into a well-formed formula with the symbolization key provided. <br> <strong> Note: </strong> Each well-formed formula is case-sensitive, so be sure to use the exact capitalization of the symbol to receive proper credit.</div><div>Taylor Swift and Bad Bunny will release new music unless Cardi B and Marc Anthony do not.</div>',
-          symbolizationKey: [
-            'T = Taylor Swift will release new music',
-            'B = Bad Bunny will release new music',
-            'C = Cardi B will release new music',
-            'M = Marc Anthony will release new music',
-          ],
-          options: { pred: false, hints: true, notation: 'hurley' },
+        id: 'fx-p2-q2',
+        type: 'partial-truth-table',
+        partialTruthTable: {
+          prompt: 'Show that this sentence is not a tautology. Complete the line on which it is false, writing U for any value that is not determined.',
+          statement: '(A ∧ B) → [(A ∧ C) ∨ (B ∧ D)]',
+          row: [null, null, null, 'F', null, null, null, null, null, null, null],
         },
       },
+      // the line of exercise 15.H.10 that makes every premise true
       {
-        id: 'sandbox-practice-2-q-3',
-        questionId: 'sandbox-practice-2-q-3',
-        type: 'symbolic-translation',
-        attemptLimit: 3,
-        answer: '(∀x)~Ux',
-        translation: {
-          prompt: '<div class=instructions>Symbolize the following statements into predicate logic. <strong> Note: </strong> The upper-case letters are predicates, and the lower-case letters are individual constants for proper nouns in English. <strong>Avoid</strong> using the negation sign (~) before quantifiers.</div><div>Unicorns do not exist.</div>',
-          symbolizationKey: ['U: is a unicorn'],
-          options: { pred: true, hints: true, notation: 'hurley' },
+        id: 'fx-p2-q3',
+        type: 'single-row-truth-table',
+        singleRowTruthTable: {
+          prompt: 'In the argument ¬A → B, ¬B → C, ¬C → A ∴ ¬A → (¬B ∨ ¬C), every premise is true when A is false and B and C are true. Complete this line for the conclusion and say whether the conclusion is true or false on it.',
+          statement: '¬A → (¬B ∨ ¬C)',
+          interpretation: { A: false, B: true, C: true },
         },
       },
+      // exercise 15.E.3
       {
-        id: 'sandbox-practice-2-q-4',
-        questionId: 'sandbox-practice-2-q-4',
-        type: 'symbolic-translation',
-        attemptLimit: 3,
-        answer: '(∃x)(Rx • ~Vx)',
-        translation: {
-          prompt: '<div class=instructions>Symbolize the following statement into predicate logic. </div>\n<p> <strong>Note:</strong> When symbolizing the English statement, avoid using the negation sign (~) before quantifiers.</p>\n\n<br>\n<div style="border: 1px #f9f9f9; padding: 10px; width: 500px; text-align: center;background-color: #F6F4FF; border-radius: 5px;">\nNot all reptiles are venomous.</div>',
-          symbolizationKey: ['Rx: x is a reptile', 'Vx: x is venomous'],
-          options: { pred: true, hints: true, notation: 'hurley' },
+        id: 'fx-p2-q4',
+        type: 'truth-table',
+        description: 'Determine whether this sentence is a tautology, a contradiction, or a contingent sentence, using a complete truth table.',
+        truthTable: {
+          kind: 'formula',
+          statement: '[(A → B) → A] → A',
+          options: { question: true, partialcredit: true },
         },
+        partialCredit: true,
       },
+      // exercise 15.E.2, a tautology is true on every valuation
       {
-        id: 'sandbox-practice-2-q-5',
-        questionId: 'sandbox-practice-2-q-5',
-        type: 'symbolic-translation',
-        attemptLimit: 3,
-        answer: '(∀x)(Cdx ⊃ Pdx)',
-        translation: {
-          prompt: '<div class=instructions>Symbolize the following statements into predicate logic using relational predicates. <strong> Note: </strong> The upper-case letters are predicates, and the lower-case letters are individual constants for proper nouns in English. </div><div>Disney protects everything it creates.</div>',
-          symbolizationKey: ['d: Disney', 'Pxy: x protects y', 'Cxy: x creates y'],
-          options: { pred: true, hints: true, notation: 'hurley' },
-        },
+        id: 'fx-p2-q5',
+        type: 'evaluate-truth',
+        evaluateTruth: '(A → B) ∨ (B → A)',
+        answer: true,
       },
     ],
   },
   {
     id: 'sandbox-practice-3',
-    course_id: SANDBOX_COURSE.id,
-    title: 'Natural Deductions',
-    description: '',
-    chapter: 2,
-    subchapter: '2.1',
-    kind: 'practice',
-    is_locked: false,
-    total_points: 500,
+    title: 'Basic rules for TFL',
+    description: 'Natural deduction proofs with the basic rules',
+    chapter: 4,
+    subchapter: '17',
     proofs: [
+      // exercises 17.C.3, 17.C.5, 17.C.8 and 17.C.11
+      derivation('fx-p3-q1', BASIC_PROMPT, ['A → (B → C)'], '(A ∧ B) → C', BASIC_RULES),
+      derivation('fx-p3-q2', BASIC_PROMPT, ['(C ∧ D) ∨ E'], 'E ∨ D', BASIC_RULES),
+      derivation('fx-p3-q3', BASIC_PROMPT, ['(Z ∧ K) ∨ (K ∧ M)', 'K → D'], 'D', BASIC_RULES),
+      derivation('fx-p3-q4', BASIC_PROMPT, ['¬(P → Q)'], '¬Q', BASIC_RULES),
+      // exercise 17.B.2
       {
-        id: 'sandbox-practice-3-q-1',
-        questionId: 'sandbox-practice-3-q-1',
-        type: 'derivation',
-        logicSystem: 'hurley',
-        attemptLimit: 3,
-        description: "<div class=instruction>Derive the conclusion from the premises of each argument only by using the first four inference rules that we have learned so far: Modus Ponens (MP), Modus Tollens (MT), Disjunctive Syllogism (DS), and Hypothetical Syllogism (HS).</div> <div> <strong> Note: </strong> You don't have to use all the premises to derive the conclusion of the argument.</div>",
-        premises: ['A', 'A ⊃ B'],
-        conclusion: 'B',
-        ruleset: { allow: ['Pr', 'MP', 'MT', 'DS', 'HS'] },
-      },
-      {
-        id: 'sandbox-practice-3-q-2',
-        questionId: 'sandbox-practice-3-q-2',
-        type: 'derivation',
-        logicSystem: 'hurley',
-        attemptLimit: 3,
-        description: '<div class=instruction>Prove each of the following tautologies (logical truths) using either indirect proof (IP) or conditional proof (CP) or both; and the eighteen rules of inference and replacement.</div> <div> <strong> Note: </strong> It is necessary to use at least one indirect or conditional proof in your derivation in this problem set.</div>',
-        premises: [],
-        conclusion: 'A ≡ [A ∨ (B • A)]',
-        ruleset: { allow: ['Pr', 'MP', 'MT', 'DS', 'HS', 'Simp', 'Add', 'Conj', 'CD', 'DM', 'Dist', 'Assoc', 'Com', 'DN', 'Trans', 'Impl', 'Equiv', 'Exp', 'Taut', 'CP', 'IP', 'ACP', 'AIP'], requireAny: ['CP', 'IP'] },
-      },
-      {
-        id: 'sandbox-practice-3-q-3',
-        questionId: 'sandbox-practice-3-q-3',
-        type: 'derivation',
-        logicSystem: 'hurley',
-        attemptLimit: 3,
-        description: '<div class=instruction>Derive the conclusion from the premises of each argument using the 18 rules of inference and replace and four new rules: UI (Universal Instantiation), UG (Universal Generalization), EI (Existential Instantiation), and EG (Existential Generalization).</div>',
-        premises: ['(∀x)[(Fx ∨ Gx) ⊃ Hx]', '(∃y)(Fy • Iy)'],
-        conclusion: '(∃y)Hy',
-        ruleset: { deny: ['CP', 'IP'], allow: ['Pr', 'MP', 'MT', 'DS', 'HS', 'Simp', 'Add', 'Conj', 'CD', 'DM', 'Dist', 'Assoc', 'Com', 'DN', 'Trans', 'Impl', 'Equiv', 'Exp', 'Taut', 'UI', 'UG', 'EI', 'EG'] },
-      },
-      {
-        id: 'sandbox-practice-3-q-4',
-        questionId: 'sandbox-practice-3-q-4',
-        type: 'derivation',
-        logicSystem: 'hurley',
-        attemptLimit: 3,
-        description: '<div class=instruction>Use indirect or conditional proof to derive the conclusion from the premises of each argument. You may use the 18 rules of inference and replacement and five new rules: UI (Universal Instantiation), UG (Universal Generalization), EI (Existential Instantiation), EG (Existential Generalization), and QN (Quantifier Negation).</div>',
-        premises: ['(∃x)Fx ⊃ (∃x)(Gx • Hx)', '(∃x)Hx ⊃ (∀x)(Ix • Ix)'],
-        conclusion: '(∀x)(Fx ⊃ Ix)',
-        ruleset: { allow: ['Pr', 'MP', 'MT', 'DS', 'HS', 'Simp', 'Add', 'Conj', 'CD', 'DM', 'Dist', 'Assoc', 'Com', 'DN', 'Trans', 'Impl', 'Equiv', 'Exp', 'Taut', 'UI', 'UG', 'EI', 'EG', 'QN', 'CP', 'IP', 'ACP', 'AIP'], requireAny: ['CP', 'IP'] },
-      },
-      {
-        id: 'sandbox-practice-3-q-5',
-        questionId: 'sandbox-practice-3-q-5',
-        type: 'derivation',
-        logicSystem: 'hurley',
-        attemptLimit: 3,
-        description: '<div class=instruction>Derive the conclusion from the premises of each argument. You may use all 18 rules of inference and replacement and all other quantifier rules (UI, UG, EI, EG, QN). </div>',
-        premises: ['(∀x)(∃y)(Ax ⊃ By)'],
-        conclusion: '(∀x)Ax ⊃ (∃y)By',
-        ruleset: { allow: ['Pr', 'MP', 'MT', 'DS', 'HS', 'Simp', 'Add', 'Conj', 'CD', 'DM', 'Dist', 'Assoc', 'Com', 'DN', 'Trans', 'Impl', 'Equiv', 'Exp', 'Taut', 'UI', 'UG', 'EI', 'EG', 'QN', 'CP', 'IP', 'ACP', 'AIP'] },
-      },
-    ],
-  },
-  {
-    id: 'sandbox-practice-4',
-    course_id: SANDBOX_COURSE.id,
-    title: 'Truth Tables',
-    description: '',
-    chapter: 2,
-    subchapter: '2.2',
-    kind: 'practice',
-    is_locked: false,
-    total_points: 500,
-    proofs: [
-      {
-        id: 'sandbox-practice-4-q-1',
-        questionId: 'sandbox-practice-4-q-1',
-        type: 'single-row-truth-table',
-        logicSystem: 'hurley',
-        attemptLimit: 3,
-        description: '<div class=instructions>Complete a line of the truth table for the following compound statement, given the truth value assignment to its component statements. And, determine whether the compound statement is true or false.</div> <div>Values for G, H, and I are true. <br> Values for M, N, and O are false.</div>',
-        singleRowTruthTable: {
-          prompt: '<div class=instructions>Complete a line of the truth table for the following compound statement, given the truth value assignment to its component statements. And, determine whether the compound statement is true or false.</div> <div>Values for G, H, and I are true. <br> Values for M, N, and O are false.</div>',
-          statement: 'H ≡ N',
-          interpretation: { H: true, N: false },
-        },
-      },
-      {
-        id: 'sandbox-practice-4-q-2',
-        questionId: 'sandbox-practice-4-q-2',
-        type: 'truth-table',
-        logicSystem: 'hurley',
-        attemptLimit: 3,
-        description: '<div class=instructions>Complete the truth table for the following statement, and determine whether it is tautologous, self-contradictory, or contingent.</div> <div> You can click the squares to fill in the truth value for a cell once for <strong>True</strong> and twice for <strong>False</strong>. Make sure the <strong>entire</strong> table is filled in before you submit your answer.</div>',
-        partialCredit: true,
-        truthTable: {
-          kind: 'formula',
-          statement: '[(G ⊃ H) ⊃ H] ⊃ G',
-          options: { question: true, partialcredit: true },
-        },
-      },
-      {
-        id: 'sandbox-practice-4-q-3',
-        questionId: 'sandbox-practice-4-q-3',
-        type: 'truth-table',
-        logicSystem: 'hurley',
-        attemptLimit: 3,
-        description: "<div class=instructions>Consider Sookyeong's beliefs about justice below. To evaluate them logically, we can symbolize them in propositional logic and construct a truth table.</div> <div> \"Justice prevails if either laws are fair or society is compassionate. However, if justice prevails, then laws are not fair.\"</div> <div> J = Justice prevails. <br> S = Society is compassionate. <br> L = Laws are fair. </div>",
-        partialCredit: true,
-        truthTable: {
-          kind: 'equivalence',
-          left: '(L ∨ S) ⊃ J',
-          right: 'J ⊃ ~L',
-          options: { question: true, partialcredit: true },
-        },
-      },
-      {
-        id: 'sandbox-practice-4-q-4',
-        questionId: 'sandbox-practice-4-q-4',
-        type: 'indirect-truth-table',
-        logicSystem: 'hurley',
-        attemptLimit: 3,
-        answer: [0, 1],
-        indirectTruthTable: {
-          prompt: '<div class=instructions>Construct an indirect truth table for the following argument using the indirect truth table sandbox below to determine whether it is valid or invalid. Then answer the questions that follow.</div> <div> <strong> Note: </strong> The indirect truth table is not graded. </div>',
-          argument: {
-            premises: ['~K ∨ L', '~K'],
-            conclusion: '~L',
-          },
-          questions: [
-            {
-              prompt: 'Select the correct statement:',
-              choices: [
-                'When "~L" is False, both "~K ∨ L " and "~K" can be true.',
-                'When "~L" is False, both "~K ∨ L " and "~K" must be false.',
-                'When "~L" is False, either "~K ∨ L " or "~K" must be false.',
-                'When "~L" is False, the truth values of "~K ∨ L " are "~K" are not determined.',
-              ],
-              answerIndex: 0,
-            },
-            {
-              prompt: 'Select the correct statement:',
-              choices: [
-                'The given argument is valid.',
-                'The given argument is invalid.',
-                'The validity of the argument is unknown.',
-              ],
-              answerIndex: 1,
-            },
-          ],
-        },
-      },
-      {
-        id: 'sandbox-practice-4-q-5',
-        questionId: 'sandbox-practice-4-q-5',
-        type: 'indirect-truth-table',
-        logicSystem: 'hurley',
-        attemptLimit: 3,
-        answer: [4, 3, 0],
-        indirectTruthTable: {
-          prompt: '<div class=instructions>Construct an indirect truth table for the following set of statements using the indirect truth table sandbox below to determine whether it is consistent or inconsistent. Then answer the questions that follow</div> <div> <strong> Note: </strong> The indirect truth table is not graded. </div>',
-          argument: {
-            premises: ['(M ∨ D) ≡ G', 'M ⊃ ~(D ∨ K)', 'K ⊃G', 'D ⊃ K'],
-          },
-          questions: [
-            {
-              prompt: 'Select the correct statement:',
-              choices: [
-                `The truth of "(M ∨ D) ≡ G" determines all of its components' truth values.`,
-                `The truth of "M ⊃ ~(D ∨ K)" determines all of its components' truth values.`,
-                `The truth of "K ⊃G" determines all of its components' truth values.`,
-                `The truth of "D ⊃ K" determines all of its components' truth values.`,
-                'None of them determines all of its components\' truth values.',
-              ],
-              answerIndex: 4,
-            },
-            {
-              prompt: 'Select the incorrect statement:',
-              choices: [
-                'When both "K" and "G" are false, all the statements in the given set can be true at the same time.',
-                'When both "K" and "G" are true, all the statements in the given set can be true at the same time.',
-                'When both "D" and "K" are true, all the statements in the given set can be true at the same time.',
-                'When both "M" and "D" are true, all the statements in the given set can be true at the same time.',
-              ],
-              answerIndex: 3,
-            },
-            {
-              prompt: '(c) Select the correct statement:',
-              choices: ['Consistent', 'Inconsistent', 'Unknown'],
-              answerIndex: 0,
-            },
-          ],
-        },
+        id: 'fx-p3-q5',
+        type: 'proof-argument-extraction',
+        prompt: 'The following proof is missing its citations (rule and line numbers). Add them, to turn it into a bona fide proof. Additionally, write down the argument that corresponds to the proof.',
+        prems: ['A → D'],
+        lines: ['A ∧ B', 'A', 'D', 'D ∨ E', '(A ∧ B) → (D ∨ E)'],
+        justifications: ['', '', '', '', ''],
+        assumptionScopes: [{ start: 0, end: 3 }],
+        ruleset: { allow: BASIC_RULES },
       },
     ],
   },
 ]
 
-export const getSandboxPractices = () => (
-  SANDBOX_PRACTICES.map((item) => ({ ...item, proofs: cloneProofs(item.proofs) }))
+const withActivityFields = (item, kind) => ({
+  ...item,
+  course_id: SANDBOX_COURSE.id,
+  kind,
+  is_locked: false,
+  total_points: item.proofs.length * 100,
+  proofs: withProofDefaults(item.proofs),
+})
+
+export const getSandboxAssignments = (sessionStart = Date.now()) => (
+  SANDBOX_ASSIGNMENTS.map((assignment, index) => {
+    const dueAt = addDays(sessionStart, ASSIGNMENT_DAY_OFFSETS[index])
+    return {
+      ...withActivityFields(assignment, 'assignment'),
+      due_at: dueAt,
+      due_date: dueAt,
+      // the demo closes submissions at the due date
+      late_window_days: 0,
+    }
+  })
 )
 
-export const getSandboxClassroomAnalytics = () => {
-  const assignments = getSandboxAssignments()
-  return {
-    assignments: {
-      upcoming: 2,
-      pending: 1,
-      overdue: 0,
-      total: assignments.length,
-      pastDueDateCount: 0,
-      upcomingList: assignments.slice(1, 3).map((assignment) => ({
-        id: assignment.id,
-        title: assignment.title,
-        due_at: assignment.due_at,
-      })),
-    },
-  }
-}
-
-export const getSandboxGradebookSummary = () => {
-  const assignments = getSandboxAssignments()
-  return {
-    class_avg_with_drop: 84.7,
-    assignments: [
-      {
-        id: assignments[0].id,
-        title: assignments[0].title,
-        due_at: assignments[0].due_at,
-        is_locked: false,
-        avg_percent: 0.79,
-        median_percent: 0.81,
-      },
-      {
-        id: assignments[1].id,
-        title: assignments[1].title,
-        due_at: assignments[1].due_at,
-        is_locked: false,
-        avg_percent: 0.82,
-        median_percent: 0.84,
-      },
-      {
-        id: assignments[2].id,
-        title: assignments[2].title,
-        due_at: assignments[2].due_at,
-        is_locked: false,
-        avg_percent: 0.86,
-        median_percent: 0.88,
-      },
-    ],
-  }
-}
+export const getSandboxPractices = () => (
+  SANDBOX_PRACTICES.map((practice) => withActivityFields(practice, 'practice'))
+)

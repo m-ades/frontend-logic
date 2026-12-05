@@ -57,38 +57,22 @@ export default function Grades() {
   }, [isSandbox, courseIdForApi, assignments, grades])
 
   const assignmentPercents = useMemo(() => {
-    return gradeEntries.flatMap((entry) => {
+    return gradeEntries.map((entry) => {
       const grade = entry.grade
-      if (isSandbox && (!grade || (grade.graded_at == null && grade.graded_by == null))) {
-        return []
-      }
       const max = grade?.max_score ?? entry.assignment?.total_points ?? 0
       const score = grade?.final_score ?? grade?.raw_score ?? null
-      const percent =
-        max > 0 && score !== null && score !== undefined ? (score / max) * 100 : 0
-      return [percent]
+      return max > 0 && score !== null && score !== undefined ? (score / max) * 100 : 0
     })
   }, [gradeEntries])
 
   const overallPercentage = useMemo(() => {
-    if (isSandbox) {
-      const totalPossiblePoints = gradeEntries.reduce(
-        (sum, entry) => sum + (Number(entry.grade?.max_score ?? entry.assignment?.total_points) || 0),
-        0
-      )
-      const totalEarnedPoints = gradeEntries.reduce(
-        (sum, entry) => sum + (Number(entry.grade?.final_score ?? entry.grade?.raw_score) || 0),
-        0
-      )
-      return totalPossiblePoints > 0 ? (totalEarnedPoints / totalPossiblePoints) * 100 : 0
-    }
     if (assignmentPercents.length === 0) return 0
     const forAverage =
       assignmentPercents.length >= 3
         ? [...assignmentPercents].sort((a, b) => a - b).slice(2)
         : assignmentPercents
     return forAverage.reduce((s, p) => s + p, 0) / forAverage.length
-  }, [assignmentPercents, gradeEntries, isSandbox])
+  }, [assignmentPercents])
 
   const rows = useMemo(
     () =>
