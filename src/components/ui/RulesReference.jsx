@@ -289,6 +289,9 @@ export default function RulesReference({ logicSystem }) {
   const activeLogicSystem = normalizeLogicSystem(logicSystem)
   const symbols = getSymbols(activeLogicSystem)
   const isFitch = activeLogicSystem === 'fitch'
+  // the kept mounted drawer would otherwise load mathjax on every phone page
+  const [hasOpenedDrawer, setHasOpenedDrawer] = useState(isRulesReferenceOpen)
+  if (isRulesReferenceOpen && !hasOpenedDrawer) setHasOpenedDrawer(true)
   const shortcutRows = [
     { symbol: symbols.and, shortcuts: ['&', '^'], meaning: 'Conjunction' },
     { symbol: symbols.or, shortcuts: ['v', '\\/'], meaning: 'Disjunction' },
@@ -517,7 +520,7 @@ export default function RulesReference({ logicSystem }) {
       }}
     >
       {header}
-      {rulesContent}
+      {hasOpenedDrawer && rulesContent}
     </Drawer>
   )
 }
