@@ -202,7 +202,7 @@ const SANDBOX_PRACTICES = [
         id: 'fx-p1-q1',
         type: 'multiple-choice',
         multipleChoice: {
-          prompt: 'Symbolization key:\nM: Those creatures are men in suits\nC: Those creatures are chimpanzees\nG: Those creatures are gorillas\n\n"Unless those creatures are men in suits, they are either chimpanzees or they are gorillas."',
+          prompt: '<p>Symbolization key:<br>M: Those creatures are men in suits<br>C: Those creatures are chimpanzees<br>G: Those creatures are gorillas</p><p>"Unless those creatures are men in suits, they are either chimpanzees or they are gorillas."</p>',
           subquestions: [
             {
               prompt: 'Which of these are acceptable symbolizations of the sentence? Select all that apply.',
