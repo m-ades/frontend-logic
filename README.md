@@ -10,7 +10,8 @@ The student and instructor web app for Hunter Logic, a courseware platform for s
 
 Grading logic is shared with the backend through a single logic-engine package.
 
-![A finished predicate logic proof with identity, every line checked by the autochecker](.github/screenshots/proof-autochecker.webp)
+![A finished predicate logic proof with identity, every line checked by the autochecker](.github/screenshots/proof-autochecker.webp)<br>
+<sub>Every line of a Fitch predicate logic natural deduction proof with identity checked individually.</sub>
 
 ## Menu
 
@@ -30,7 +31,10 @@ Grading logic is shared with the backend through a single logic-engine package.
 
 ### For students
 
-<img src=".github/screenshots/phone-keypad.webp" alt="The phone keypad open on a proof, with keys for the connectives and only the sentence letters A, B, and C" width="240" align="right">
+<table align="right"><tr><td>
+<img src=".github/screenshots/phone-keypad.webp" alt="Phone keypad" width="240">
+<br><sub>Custom mobile keypad for proofs.</sub>
+</td></tr></table>
 
 - **Autochecker.** Natural deduction proofs are checked line by line, and a new line opens only once the current one checks out. A filled-in truth table is flagged if any value is wrong. Symbolizations are compared with the answer key on submit, so any logically equivalent answer gets credit.
 
@@ -46,9 +50,11 @@ Grading logic is shared with the backend through a single logic-engine package.
 
 - **Phone keypad.** A keypad tailored to Fitch or Hurley with connective, constant, variable, quantifier, bracket, and predicate keys that update dynamically on a per-question basis, replace the system keyboard on small devices for convenience on the go.
 
-![The student dashboard with grade, progress, upcoming assignments, assignment time, and scores over time](.github/screenshots/student-dashboard.webp)
+![The student dashboard with grade, progress, upcoming assignments, assignment time, and scores over time](.github/screenshots/student-dashboard.webp)<br>
+<sub>The student dashboard: grade, progress, upcoming work, time, and scores.</sub>
 
-![A textbook chapter open beside its practice set, with a symbolization marked correct](.github/screenshots/textbook-practice.webp)
+![A textbook chapter open beside its practice set, with a symbolization marked correct](.github/screenshots/textbook-practice.webp)<br>
+<sub>Chapter 5 of forall x: Calgary beside its practice set.</sub>
 
 ### For instructors
 
@@ -78,7 +84,8 @@ Grading logic is shared with the backend through a single logic-engine package.
 
 - **Textbook controls.** Group chapters into sections, reorder, rename, or hide chapters, attach practice sets to chapters or sections, and preview what students see.
 
-![The instructor dashboard with class average, completion rate, performance trends, and grade distribution](.github/screenshots/instructor-dashboard.webp)
+![The instructor dashboard with class average, completion rate, performance trends, and grade distribution](.github/screenshots/instructor-dashboard.webp)<br>
+<sub>The instructor dashboard: class metrics, trends, and grade distribution.</sub>
 
 ### Problem types
 
