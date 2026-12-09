@@ -10,6 +10,7 @@ import { fetchJson, getActiveUserId } from '../utils/api.js'
 import { sortAssignmentsBySubchapter } from '../utils/assignmentSort.js'
 import { courseAssignmentsQuery } from '../context/CoursesContext.jsx'
 import { useAppRuntime } from '../hooks/useAppRuntime.js'
+import { dropLowest } from '@logic-app/logic-engine/grading.js'
 
 function NoRowsOverlay() {
   return (
@@ -23,7 +24,8 @@ function NoRowsOverlay() {
 
 export default function Grades() {
   const isMobile = useMediaQuery((theme) => theme.breakpoints.down('sm'))
-  const { isSandbox, sandbox: sandboxData, user, activeCourseId } = useAppRuntime()
+  const { isSandbox, sandbox: sandboxData, user, courses, activeCourseId } = useAppRuntime()
+  const dropLowestN = courses.find((course) => course.id === activeCourseId)?.dropLowestN ?? 0
   const courseIdForApi = isSandbox ? null : (activeCourseId ?? null)
   const userId = isSandbox ? user.id : getActiveUserId()
 
@@ -67,12 +69,9 @@ export default function Grades() {
 
   const overallPercentage = useMemo(() => {
     if (assignmentPercents.length === 0) return 0
-    const forAverage =
-      assignmentPercents.length >= 4
-        ? [...assignmentPercents].sort((a, b) => a - b).slice(3)
-        : assignmentPercents
+    const forAverage = dropLowest(assignmentPercents, dropLowestN)
     return forAverage.reduce((s, p) => s + p, 0) / forAverage.length
-  }, [assignmentPercents])
+  }, [assignmentPercents, dropLowestN])
 
   const rows = useMemo(
     () =>

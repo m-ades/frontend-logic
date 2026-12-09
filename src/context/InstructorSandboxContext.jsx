@@ -323,6 +323,7 @@ export function InstructorSandboxProvider({ children }) {
         studentCount: 0,
         color: '#536DFE',
         role: 'instructor',
+        dropLowestN: INSTRUCTOR_SANDBOX_COURSE.dropLowestN,
         latePolicy: { ...INSTRUCTOR_SANDBOX_COURSE.latePolicy },
         gradingScale: INSTRUCTOR_SANDBOX_COURSE.gradingScale.map((entry) => ({ ...entry })),
       }
@@ -554,6 +555,7 @@ export function InstructorSandboxProvider({ children }) {
               ...(settings.latePolicy ? { latePolicy: settings.latePolicy } : {}),
               ...(settings.gradingScale ? { gradingScale: settings.gradingScale } : {}),
               ...(settings.status ? { status: settings.status } : {}),
+              ...(settings.dropLowestN !== undefined ? { dropLowestN: settings.dropLowestN } : {}),
             }
           : course
       )),

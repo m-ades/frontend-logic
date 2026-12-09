@@ -1,5 +1,6 @@
 import { percentile } from '../utils/numberUtils.js'
-import { CLASSMATE_SCORES } from './mockData.js'
+import { dropLowest } from '@logic-app/logic-engine/grading.js'
+import { CLASSMATE_SCORES, SANDBOX_COURSE } from './mockData.js'
 
 const UPCOMING_WINDOW_MS = 14 * 24 * 60 * 60 * 1000
 
@@ -52,11 +53,10 @@ export const buildGradebookSummary = (assignments, grades, now) => {
     return isPastDue(assignment, now) ? 0 : null
   })
   const students = [...CLASSMATE_SCORES, ownScores]
-  // three lowest scores drop once a student has four
   const studentAverages = students
-    .map((scores) => scores.filter((_, index) => isPastDue(assignments[index], now)).sort((a, b) => a - b))
+    .map((scores) => scores.filter((_, index) => isPastDue(assignments[index], now)))
     .filter((scores) => scores.length > 0)
-    .map((scores) => average(scores.length >= 4 ? scores.slice(3) : scores))
+    .map((scores) => average(dropLowest(scores, SANDBOX_COURSE.dropLowestN)))
   return {
     assignments: assignments.map((assignment, index) => {
       const fractions = students.map((scores) => scores[index]).filter((score) => score != null).map((score) => score / 100)

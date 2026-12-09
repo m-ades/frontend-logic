@@ -33,6 +33,7 @@ import LeaderboardIcon from '@mui/icons-material/Leaderboard'
 import { formatDateTime, formatMinutes } from '../utils/formatting.js'
 import { fetchJson, getActiveUserId } from '../utils/api.js'
 import { isInstructorRole } from '../utils/auth.js'
+import { dropLowest } from '@logic-app/logic-engine/grading.js'
 import { gradebookSummaryQuery, studentDashboardQuery } from '../context/CoursesContext.jsx'
 import ThemedCard from '../components/ui/ThemedCard.jsx'
 import { useAppRuntime } from '../hooks/useAppRuntime.js'
@@ -83,8 +84,6 @@ const defaultGradeOverview = {
   classAverage: null,
   completed: 0,
   total: 0,
-  lowestScore: null,
-  lowestTitle: null,
   lowestScores: [],
 }
 const defaultReleaseOverview = { pastDuePercent: 0, remainingPercent: 0 }
@@ -105,8 +104,10 @@ export default function Dashboard() {
     sandbox: sandboxData,
     user: runtimeUser,
     assignmentPath,
+    courses,
     activeCourseId,
   } = useAppRuntime()
+  const dropLowestN = courses.find((course) => course.id === activeCourseId)?.dropLowestN ?? 0
   const courseIdForApi = sandbox ? null : (activeCourseId ?? null)
   const userId = sandbox ? runtimeUser.id : getActiveUserId()
 
@@ -239,9 +240,7 @@ export default function Dashboard() {
     let overallPercent = null
     let scoresForAverage = assignmentPercents.map((a) => a.percent)
     if (scoresForAverage.length > 0) {
-      if (scoresForAverage.length >= 4) {
-        scoresForAverage = [...scoresForAverage].sort((a, b) => a - b).slice(3)
-      }
+      scoresForAverage = dropLowest(scoresForAverage, dropLowestN)
       overallPercent = scoresForAverage.reduce((s, p) => s + p, 0) / scoresForAverage.length
     }
     const classAverage =
@@ -257,8 +256,7 @@ export default function Dashboard() {
           })()
     const lowestScores = [...assignmentPercents]
       .sort((a, b) => a.percent - b.percent)
-      .slice(0, 3)
-    const lowestGrade = lowestScores[0] ?? null
+      .slice(0, dropLowestN)
     const assignmentsData = analyticsData?.assignments ?? {}
     const pastDueDateCount = assignmentsData.pastDueDateCount ?? assignmentsData.overdue ?? 0
     const totalForWhatsLeft = assignmentsData.total ?? totalAssignments ?? 0
@@ -274,8 +272,6 @@ export default function Dashboard() {
         classAverage,
         completed: completedCount,
         total: totalAssignments,
-        lowestScore: lowestGrade?.percent ?? null,
-        lowestTitle: lowestGrade?.title ?? null,
         lowestScores,
       },
       releaseOverview: {
@@ -283,7 +279,7 @@ export default function Dashboard() {
         remainingPercent: roundNumber(remainingPercent),
       },
     }
-  }, [sandbox, courseIdForApi, analyticsData, gradebookResponse])
+  }, [sandbox, courseIdForApi, analyticsData, gradebookResponse, dropLowestN])
 
   const [instructorAnalytics, setInstructorAnalytics] = useState({
     gradeSummary: null,
@@ -437,31 +433,25 @@ export default function Dashboard() {
                   <br />
                   Unattempted work counts as 0%.
                   <br />
-                  Lowest 3 scores dropped after 4+ assignments.
+                  {dropLowestN > 0
+                    ? `Lowest ${dropLowestN === 1 ? 'score' : `${dropLowestN} scores`} dropped after 3+ assignments, keeping at least one.`
+                    : 'No scores dropped.'}
                 </Typography>
                 <Typography variant="body2" color="text.secondary">
                   {gradeOverview.total
                     ? `${gradeOverview.completed}/${gradeOverview.total} assignments completed`
                     : 'No assignments graded yet'}
                 </Typography>
-                <Typography variant="body2" color="text.secondary">
-                  Lowest score:{' '}
-                  {gradeOverview.lowestScore !== null
-                    ? `${formatNumber(gradeOverview.lowestScore)}%${gradeOverview.lowestTitle ? ` (${gradeOverview.lowestTitle})` : ''}`
-                    : '—'}
-                </Typography>
-                <Typography variant="body2" color="text.secondary">
-                  Second lowest:{' '}
-                  {gradeOverview.lowestScores?.[1]
-                    ? `${formatNumber(gradeOverview.lowestScores[1].percent)}%${gradeOverview.lowestScores[1].title ? ` (${gradeOverview.lowestScores[1].title})` : ''}`
-                    : '—'}
-                </Typography>
-                <Typography variant="body2" color="text.secondary">
-                  Third lowest:{' '}
-                  {gradeOverview.lowestScores[2]
-                    ? `${formatNumber(gradeOverview.lowestScores[2].percent)}% (${gradeOverview.lowestScores[2].title})`
-                    : '—'}
-                </Typography>
+                {dropLowestN > 0 && (
+                  <Typography variant="body2" color="text.secondary">
+                    Lowest scores:{' '}
+                    {gradeOverview.lowestScores.length > 0
+                      ? gradeOverview.lowestScores
+                        .map((score) => `${formatNumber(score.percent)}%${score.title ? ` (${score.title})` : ''}`)
+                        .join(', ')
+                      : '—'}
+                  </Typography>
+                )}
               </Box>
             </Box>
           </CardContent>

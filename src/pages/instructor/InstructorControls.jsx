@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Box, Typography, Alert } from "@mui/material";
 import CourseInfoSection from "../../components/ui/instructorControls/CourseInfoSection";
 import GradingScaleSection from "../../components/ui/instructorControls/GradingScaleSection";
+import DropLowestSection from "../../components/ui/instructorControls/DropLowestSection";
 import LatePolicySection from "../../components/ui/instructorControls/LatePolicySection";
 import CourseStatusSection from "../../components/ui/instructorControls/CourseStatusSection";
 import { useAppRuntime } from "../../hooks/useAppRuntime.js";
@@ -75,6 +76,8 @@ export default function InstructorControls() {
         onSave={handleSave}
         onError={setErrors}
       />
+
+      <DropLowestSection course={activeCourse} onSave={handleSave} />
 
       {/* Late Submission Policy */}
       <LatePolicySection course={activeCourse} onSave={handleSave} />

@@ -69,6 +69,7 @@ const mapCourseRecord = (course, index) => ({
   logicSystem: normalizeLogicSystem(course.logic_system, DEFAULT_LOGIC_SYSTEM),
   logic_system: normalizeLogicSystem(course.logic_system, DEFAULT_LOGIC_SYSTEM),
   status: course.is_active ? "current" : "past",
+  dropLowestN: course.drop_lowest_n,
   createdAt: course.created_at,
   studentCount: Number(course.student_count) || 0,
   color: COURSE_COLORS[index % COURSE_COLORS.length],
@@ -191,7 +192,7 @@ export async function fetchCourseAssignmentsAndPractices(courseId) {
 }
 
 export async function fetchCourseGradebook(courseId) {
-  const data = await fetchJson(`/api/analytics/gradebook?courseId=${courseId}&dropLowestN=3`);
+  const data = await fetchJson(`/api/analytics/gradebook?courseId=${courseId}`);
   const students = (data?.students || []).map((student) => {
     const grades = {};
     const submittedAssignments = {};
@@ -258,6 +259,7 @@ export async function updateCourse(courseId, updates) {
   }
   if (typeof updates.is_active === "boolean") payload.is_active = updates.is_active;
   if (updates.status) payload.is_active = updates.status === "current";
+  if (Number.isInteger(updates.dropLowestN)) payload.drop_lowest_n = updates.dropLowestN;
 
   const updated = await fetchJson(`/api/courses/${courseId}`, {
     method: "PUT",
@@ -807,6 +809,11 @@ export async function saveCourseSettings(dispatch, courseId, settings) {
 
     await updateCourse(courseId, settings);
     dispatch({ type: "UPDATE_COURSE_SETTINGS", courseId, payload: settings });
+    // every average depends on the drop count
+    if (settings.dropLowestN !== undefined) {
+      queryClient.invalidateQueries({ queryKey: ["gradebook-summary", courseId] });
+      dispatch({ type: "SET_GRADEBOOK", courseId, payload: await fetchCourseGradebook(courseId) });
+    }
     dispatch({ type: "SET_LOADING", payload: false });
   } catch (error) {
     dispatch({ type: "SET_ERROR", payload: error.message });
