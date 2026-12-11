@@ -38,7 +38,7 @@ const submitted = (answerState, { at, minutes, attempts = 1, rawScore = 100 }) =
 
 /*
 a mid semester student who finished the first two assignments before their due dates
-one argument table marks a row where the conclusion is true and one proof misuses DS
+one proof misuses DS
 */
 export const buildSandboxSeed = (sessionStart) => {
   const [first, second] = getSandboxAssignments(sessionStart)
@@ -55,8 +55,8 @@ export const buildSandboxSeed = (sessionStart) => {
       { at: firstDone - 50 * MINUTE_MS, minutes: 9 }
     ),
     [argument.id]: submitted(
-      truthTableState(argument.truthTable, ['invalid'], 0),
-      { at: firstDone - 25 * MINUTE_MS, minutes: 14, attempts: 3, rawScore: 67 }
+      truthTableState(argument.truthTable, ['invalid'], 2),
+      { at: firstDone - 25 * MINUTE_MS, minutes: 14, attempts: 2 }
     ),
     [neville.id]: submitted({
       argumentLine: neville.answer.argument,
