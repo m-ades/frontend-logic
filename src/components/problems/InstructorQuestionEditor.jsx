@@ -10,6 +10,7 @@ import {
   Typography,
 } from '@mui/material'
 import { fetchJson } from '../../utils/api.js'
+import { useAppRuntime } from '../../hooks/useAppRuntime.js'
 import {
   DEFAULT_LOGIC_SYSTEM,
   normalizeLogicSystem,
@@ -255,6 +256,7 @@ const InstructorQuestionEditor = React.forwardRef(function InstructorQuestionEdi
   const [saving, setSaving] = React.useState(false)
   const [error, setError] = React.useState('')
   const initialEditValueRef = React.useRef(null)
+  const { courseActions } = useAppRuntime()
 
   const editor = isKnownProblemType(proof?.type) ? EDITORS[proof.type] : null
   const questionId = proof?.questionId
@@ -311,11 +313,7 @@ const InstructorQuestionEditor = React.forwardRef(function InstructorQuestionEdi
     if (attemptLimit !== undefined && Number.isFinite(Number(attemptLimit))) body.attempt_limit = Number(attemptLimit)
     if (formChanged) body.question_snapshot = snapshot
     if (Object.keys(body).length === 0) return
-    await fetchJson(`/api/assignment-questions/${questionId}`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-    })
+    await courseActions.updateAssignmentQuestion(questionId, body)
     setOpen(false)
     onSaved?.(questionId)
   }

@@ -157,6 +157,7 @@ export function InstructorSandboxLayout({ children }) {
       getAssignmentSubmissions: sandbox.getAssignmentSubmissions,
       getQuestionAttemptOverrides: sandbox.getQuestionAttemptOverrides,
       saveQuestionAttemptOverride: sandbox.saveQuestionAttemptOverride,
+      updateAssignmentQuestion: sandbox.updateAssignmentQuestion,
       loadInstructorDashboard: async (courseId) => {
         const snapshot = sandbox.dashboardAnalyticsByCourse?.[courseId];
         return {

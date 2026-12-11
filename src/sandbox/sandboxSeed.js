@@ -96,7 +96,7 @@ export const buildSandboxSeed = (sessionStart) => {
     ]), { at: secondDone - 15 * MINUTE_MS, minutes: 16, attempts: 2, rawScore: 0 }),
     [extraction.id]: submitted({
       argumentLine: 'L ↔ ¬O, L ∨ ¬O ∴ L',
-      derivationState: proofState(extraction.prems, extraction.lines.at(-1), [
+      derivationState: proofState(extraction.premises, extraction.lines.at(-1), [
         { formula: '¬L', justification: 'AS', scopeDepth: 1, startsScope: true },
         { formula: '¬O', justification: 'DS 2, 3', scopeDepth: 1 },
         { formula: 'L', justification: '↔E 1, 4', scopeDepth: 1 },

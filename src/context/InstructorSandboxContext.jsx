@@ -7,6 +7,7 @@ import {
   getInstructorSandboxAssignments,
   getInstructorSandboxPractices,
 } from '../sandbox/instructorSandboxData.js'
+import { proofFromSnapshot } from '../sandbox/mockData.js'
 import { DEFAULT_LOGIC_SYSTEM, normalizeLogicSystem } from '../lib/logicSystems.js'
 import { splitEasternDateTime, toEasternIso } from '../utils/easternTime.js'
 import {
@@ -16,7 +17,7 @@ import {
 import { excludeNonStudents } from '../utils/GradebookUtils.js'
 import { formatChapterLabel, formatSubchapterLabel } from '../utils/chapterLabels.js'
 
-const STORAGE_KEY = 'logicapp_instructor_sandbox_state_v2'
+const STORAGE_KEY = 'logicapp_instructor_sandbox_state_v3'
 const InstructorSandboxContext = createContext(null)
 
 const isPlainObject = (value) => (
@@ -903,6 +904,23 @@ export function InstructorSandboxProvider({ children }) {
     }
   }
 
+  // same as the live put, the editor sends an already merged snapshot
+  const updateAssignmentQuestion = async (questionId, { attempt_limit, question_snapshot } = {}) => {
+    const withEdit = (activity) => ({
+      ...activity,
+      proofs: (activity.proofs || []).map((proof) => (
+        proof.questionId === questionId
+          ? proofFromSnapshot(proof.id, question_snapshot ?? proof.questionSnapshot, attempt_limit ?? proof.attemptLimit)
+          : proof
+      )),
+    })
+    setState((prev) => ({
+      ...prev,
+      assignmentsByCourse: mapByCourse(prev.assignmentsByCourse, prev.activeCourseId, withEdit),
+      practicesByCourse: mapByCourse(prev.practicesByCourse, prev.activeCourseId, withEdit),
+    }))
+  }
+
   const getActivity = (activityId) => {
     const assignments = Object.values(courseState.assignmentsByCourse || {}).flat()
     const practices = Object.values(courseState.practicesByCourse || {}).flat()
@@ -962,6 +980,7 @@ export function InstructorSandboxProvider({ children }) {
     getAssignmentQuestions,
     getQuestionAttemptOverrides,
     saveQuestionAttemptOverride,
+    updateAssignmentQuestion,
     getActivity,
     getQuestionState: (questionId) => state.questionStates?.[questionId] || null,
     isQuestionComplete: (questionId) => completedQuestionIds.has(questionId),

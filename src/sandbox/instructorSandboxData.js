@@ -46,9 +46,9 @@ export const INSTRUCTOR_SANDBOX_USER = {
 
 export const INSTRUCTOR_SANDBOX_COURSE = {
   id: 9101,
-  name: 'Introduction to Logic',
-  code: 'PHIL 275',
-  semester: 'Spring 2026 Demo',
+  name: 'Symbolic Logic',
+  code: 'CSCI/PHILO 275',
+  semester: 'Spring 2027 Demo',
   status: 'current',
   createdAt: addDays(now, -45),
   studentCount: 15,
