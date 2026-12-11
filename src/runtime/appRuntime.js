@@ -288,6 +288,11 @@ export function createAppRuntime({ coursesDispatch, coursesState, routeKind, use
       const questions = await fetchJson(`/api/assignments/${id}/questions`);
       return Array.isArray(questions) ? questions : [];
     },
+    updateAssignmentQuestion: (questionId, body) => fetchJson(`/api/assignment-questions/${questionId}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    }),
     getQuestionAttemptOverrides: async (questionId) => {
       const id = Number(questionId);
       if (!Number.isFinite(id)) return [];

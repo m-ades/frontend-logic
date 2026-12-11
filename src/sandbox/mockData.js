@@ -1,3 +1,5 @@
+import { mapQuestionToProof } from '../lib/mapQuestionToProof.js'
+
 const DAY_MS = 24 * 60 * 60 * 1000
 const addDays = (date, days) => new Date(new Date(date).getTime() + days * DAY_MS).toISOString()
 
@@ -8,7 +10,11 @@ const BASIC_RULES = ['AS', 'R', '∧I', '∧E', '∨I', '∨E', '→I', '→E', 
 const ADDITIONAL_RULES = [...BASIC_RULES, 'DS', 'MT', 'DNE', 'LEM', 'DeM']
 const FOL_RULES = [...BASIC_RULES, '∀E', '∀I', '∃I', '∃E']
 
-const withProofDefaults = (proofs) => proofs.map((proof) => ({ questionId: proof.id, attemptLimit: 3, ...proof }))
+// demo questions are stored as snapshots like the db so the shared mapper and editor treat them as live ones
+export const proofFromSnapshot = (id, snapshot, attemptLimit) => ({
+  ...mapQuestionToProof({ id, attempt_limit: attemptLimit, question_snapshot: snapshot }, {}),
+  id,
+})
 
 export const SANDBOX_USER = {
   id: 'sandbox-student',
@@ -54,12 +60,12 @@ export const CLASSMATE_SCORES = [
   [56, 54, 52],
 ]
 
-const derivation = (id, description, premises, conclusion, allow) => ({
+const derivation = (id, prompt, prems, conc, allow) => ({
   id,
   type: 'derivation',
-  description,
-  premises,
-  conclusion,
+  prompt,
+  prems,
+  conc,
   ruleset: { allow },
 })
 
@@ -88,36 +94,32 @@ const SANDBOX_ASSIGNMENTS = [
       {
         id: 'fx-a1-q1',
         type: 'truth-table',
-        description: 'Use a complete truth table to determine whether these two sentences are logically equivalent.',
+        prompt: 'Use a complete truth table to determine whether these two sentences are logically equivalent.',
         truthTable: {
           kind: 'equivalence',
           statements: ['A ∨ (B ∧ C)', '(A ∨ B) ∧ (A ∨ C)'],
           options: { question: true, partialcredit: true },
         },
-        partialCredit: true,
       },
       // exercise 12.C.5 on section 12.5 validity
       {
         id: 'fx-a1-q2',
         type: 'truth-table',
-        description: 'Use a complete truth table to determine whether this argument is valid or invalid. If it is invalid, mark a row that shows it.',
+        prompt: 'Use a complete truth table to determine whether this argument is valid or invalid. If it is invalid, mark a row that shows it.',
         truthTable: {
           kind: 'argument',
-          statements: ['(B ∧ A) → C', '(C ∧ A) → B', '(C ∧ B) → A'],
+          lefts: ['(B ∧ A) → C', '(C ∧ A) → B'],
+          right: '(C ∧ B) → A',
           options: { question: true, partialcredit: true, highlightWitnessRow: true },
         },
-        partialCredit: true,
       },
       // argument of exercise 5.G.2 tested for validity as in section 12.5
       {
         id: 'fx-a1-q3',
         type: 'combo-translation-truth-table',
+        prompt: 'Symbolize the argument in TFL, then use a complete truth table to determine whether it is valid.\n\n"It will either rain or snow on Tuesday. If it rains, Neville will be sad. If it snows, Neville will be cold. Therefore, Neville will either be sad or cold on Tuesday."\n\nSymbolization key:\nR: It rains on Tuesday\nS: It snows on Tuesday\nD: Neville is sad on Tuesday\nC: Neville is cold on Tuesday',
         answer: { argument: 'R ∨ S / R → D / S → C // D ∨ C' },
-        comboTranslationTruthTable: {
-          prompt: 'Symbolize the argument in TFL, then use a complete truth table to determine whether it is valid.\n\n"It will either rain or snow on Tuesday. If it rains, Neville will be sad. If it snows, Neville will be cold. Therefore, Neville will either be sad or cold on Tuesday."\n\nSymbolization key:\nR: It rains on Tuesday\nS: It snows on Tuesday\nD: Neville is sad on Tuesday\nC: Neville is cold on Tuesday',
-          options: { partialcredit: true },
-        },
-        partialCredit: true,
+        options: { partialcredit: true },
       },
     ],
   },
@@ -157,19 +159,17 @@ const SANDBOX_ASSIGNMENTS = [
       {
         id: 'fx-a3-q1',
         type: 'symbolic-translation',
+        prompt: 'Using the following symbolization key, where the domain is all people, symbolize this sentence in FOL.',
+        sentence: 'No spy knows the combination to the safe.',
+        symbolizationKey: [
+          'K(x): x knows the combination to the safe',
+          'S(x): x is a spy',
+          'V(x): x is a vegetarian',
+          'h: Hofthor',
+          'i: Ingmar',
+        ],
         answer: '∀x(S(x) → ¬K(x))',
-        translation: {
-          prompt: 'Using the following symbolization key, where the domain is all people, symbolize this sentence in FOL.',
-          sentence: 'No spy knows the combination to the safe.',
-          symbolizationKey: [
-            'K(x): x knows the combination to the safe',
-            'S(x): x is a spy',
-            'V(x): x is a vegetarian',
-            'h: Hofthor',
-            'i: Ingmar',
-          ],
-          options: { pred: true, hints: true },
-        },
+        options: { pred: true, hints: true },
       },
       // exercise 36.E.2
       derivation('fx-a3-q2', FOL_PROMPT, ['∀x(A(x) → B(x))', '∃xA(x)'], '∃xB(x)', FOL_RULES),
@@ -179,11 +179,9 @@ const SANDBOX_ASSIGNMENTS = [
       {
         id: 'fx-a3-q4',
         type: 'combo-translation-derivation',
+        prompt: 'Symbolize the argument in FOL, then give a proof for it using the basic rules for FOL.\n\n"Willard is a logician. All logicians wear funny hats. So Willard wears a funny hat."\n\nDomain: people\nSymbolization key:\nL(x): x is a logician\nH(x): x wears a funny hat\na: Willard',
         answer: { argument: 'L(a) / ∀x(L(x) → H(x)) // H(a)' },
-        comboTranslationDerivation: {
-          prompt: 'Symbolize the argument in FOL, then give a proof for it using the basic rules for FOL.\n\n"Willard is a logician. All logicians wear funny hats. So Willard wears a funny hat."\n\nDomain: people\nSymbolization key:\nL(x): x is a logician\nH(x): x wears a funny hat\na: Willard',
-          ruleset: { allow: FOL_RULES },
-        },
+        ruleset: { allow: FOL_RULES },
       },
     ],
   },
@@ -201,76 +199,66 @@ const SANDBOX_PRACTICES = [
       {
         id: 'fx-p1-q1',
         type: 'multiple-choice',
-        multipleChoice: {
-          prompt: '<p>Symbolization key:<br>M: Those creatures are men in suits<br>C: Those creatures are chimpanzees<br>G: Those creatures are gorillas</p><p>"Unless those creatures are men in suits, they are either chimpanzees or they are gorillas."</p>',
-          subquestions: [
-            {
-              prompt: 'Which of these are acceptable symbolizations of the sentence? Select all that apply.',
-              choices: ['M ∨ (C ∨ G)', '¬M → (C ∨ G)', 'M → (C ∨ G)', '(C ∨ G) → M'],
-              multiSelect: true,
-              answerIndices: [0, 1],
-            },
-          ],
-        },
+        prompt: '<p>Symbolization key:<br>M: Those creatures are men in suits<br>C: Those creatures are chimpanzees<br>G: Those creatures are gorillas</p><p>"Unless those creatures are men in suits, they are either chimpanzees or they are gorillas."</p>',
+        subquestions: [
+          {
+            prompt: 'Which of these are acceptable symbolizations of the sentence? Select all that apply.',
+            choices: ['M ∨ (C ∨ G)', '¬M → (C ∨ G)', 'M → (C ∨ G)', '(C ∨ G) → M'],
+            multiSelect: true,
+            answerIndices: [0, 1],
+          },
+        ],
       },
       // exercise 5.A.4
       {
         id: 'fx-p1-q2',
         type: 'symbolic-translation',
         answer: '¬(C ∨ G)',
-        translation: {
-          prompt: TFL_TRANSLATION_PROMPT,
-          sentence: 'Those creatures are neither gorillas nor chimpanzees.',
-          symbolizationKey: [
-            'M: Those creatures are men in suits',
-            'C: Those creatures are chimpanzees',
-            'G: Those creatures are gorillas',
-          ],
-          options: { pred: false, hints: true },
-        },
+        prompt: TFL_TRANSLATION_PROMPT,
+        sentence: 'Those creatures are neither gorillas nor chimpanzees.',
+        symbolizationKey: [
+          'M: Those creatures are men in suits',
+          'C: Those creatures are chimpanzees',
+          'G: Those creatures are gorillas',
+        ],
+        options: { pred: false, hints: true },
       },
       // exercise 5.B.5
       {
         id: 'fx-p1-q3',
         type: 'symbolic-translation',
         answer: 'C → D',
-        translation: {
-          prompt: TFL_TRANSLATION_PROMPT,
-          sentence: 'The cook did it only if the Duchess is lying.',
-          symbolizationKey: MURDER_KEY,
-          options: { pred: false, hints: true },
-        },
+        prompt: TFL_TRANSLATION_PROMPT,
+        sentence: 'The cook did it only if the Duchess is lying.',
+        symbolizationKey: MURDER_KEY,
+        options: { pred: false, hints: true },
       },
       // exercise 5.B.8
       {
         id: 'fx-p1-q4',
         type: 'symbolic-translation',
         answer: 'A ↔ ¬E',
-        translation: {
-          prompt: TFL_TRANSLATION_PROMPT,
-          sentence: 'Mister Ace was murdered if and only if Mister Edge was not murdered.',
-          symbolizationKey: MURDER_KEY,
-          options: { pred: false, hints: true },
-        },
+        prompt: TFL_TRANSLATION_PROMPT,
+        sentence: 'Mister Ace was murdered if and only if Mister Edge was not murdered.',
+        symbolizationKey: MURDER_KEY,
+        options: { pred: false, hints: true },
       },
       // exercise 5.C.6
       {
         id: 'fx-p1-q5',
         type: 'symbolic-translation',
         answer: '(E₁ ∧ E₂) ∧ ¬(S₁ ∨ S₂)',
-        translation: {
-          prompt: TFL_TRANSLATION_PROMPT,
-          sentence: 'Both Ava and Harrison are electricians, but neither of them find it satisfying.',
-          symbolizationKey: [
-            'E₁: Ava is an electrician',
-            'E₂: Harrison is an electrician',
-            'F₁: Ava is a firefighter',
-            'F₂: Harrison is a firefighter',
-            'S₁: Ava is satisfied with her career',
-            'S₂: Harrison is satisfied with his career',
-          ],
-          options: { pred: false, hints: true },
-        },
+        prompt: TFL_TRANSLATION_PROMPT,
+        sentence: 'Both Ava and Harrison are electricians, but neither of them find it satisfying.',
+        symbolizationKey: [
+          'E₁: Ava is an electrician',
+          'E₂: Harrison is an electrician',
+          'F₁: Ava is a firefighter',
+          'F₂: Harrison is a firefighter',
+          'S₁: Ava is satisfied with her career',
+          'S₂: Harrison is satisfied with his career',
+        ],
+        options: { pred: false, hints: true },
       },
     ],
   },
@@ -285,49 +273,42 @@ const SANDBOX_PRACTICES = [
       {
         id: 'fx-p2-q1',
         type: 'partial-truth-table',
-        partialTruthTable: {
-          prompt: 'This partial truth table shows that the sentence is not a tautology. Fill in every value that the false main connective forces with T or F, and write U where the value is not determined.',
-          statement: '(U ∧ T) → (S ∧ W)',
-          row: [null, null, null, 'F', null, null, null],
-        },
+        prompt: 'This partial truth table shows that the sentence is not a tautology. Fill in every value that the false main connective forces with T or F, and write U where the value is not determined.',
+        statement: '(U ∧ T) → (S ∧ W)',
+        row: [null, null, null, 'F', null, null, null],
       },
       // exercise 15.D.10
       {
         id: 'fx-p2-q2',
         type: 'partial-truth-table',
-        partialTruthTable: {
-          prompt: 'Show that this sentence is not a tautology. Complete the line on which it is false, writing U for any value that is not determined.',
-          statement: '(A ∧ B) → [(A ∧ C) ∨ (B ∧ D)]',
-          row: [null, null, null, 'F', null, null, null, null, null, null, null],
-        },
+        prompt: 'Show that this sentence is not a tautology. Complete the line on which it is false, writing U for any value that is not determined.',
+        statement: '(A ∧ B) → [(A ∧ C) ∨ (B ∧ D)]',
+        row: [null, null, null, 'F', null, null, null, null, null, null, null],
       },
       // the line of exercise 15.H.10 that makes every premise true
       {
         id: 'fx-p2-q3',
         type: 'single-row-truth-table',
-        singleRowTruthTable: {
-          prompt: 'In the argument ¬A → B, ¬B → C, ¬C → A ∴ ¬A → (¬B ∨ ¬C), every premise is true when A is false and B and C are true. Complete this line for the conclusion and say whether the conclusion is true or false on it.',
-          statement: '¬A → (¬B ∨ ¬C)',
-          interpretation: { A: false, B: true, C: true },
-        },
+        prompt: 'In the argument ¬A → B, ¬B → C, ¬C → A ∴ ¬A → (¬B ∨ ¬C), every premise is true when A is false and B and C are true. Complete this line for the conclusion and say whether the conclusion is true or false on it.',
+        statement: '¬A → (¬B ∨ ¬C)',
+        interpretation: { A: false, B: true, C: true },
       },
       // exercise 15.E.3
       {
         id: 'fx-p2-q4',
         type: 'truth-table',
-        description: 'Determine whether this sentence is a tautology, a contradiction, or a contingent sentence, using a complete truth table.',
+        prompt: 'Determine whether this sentence is a tautology, a contradiction, or a contingent sentence, using a complete truth table.',
         truthTable: {
           kind: 'formula',
           statement: '[(A → B) → A] → A',
           options: { question: true, partialcredit: true },
         },
-        partialCredit: true,
       },
       // exercise 15.E.2, a tautology is true on every valuation
       {
         id: 'fx-p2-q5',
         type: 'evaluate-truth',
-        evaluateTruth: '(A → B) ∨ (B → A)',
+        statement: '(A → B) ∨ (B → A)',
         answer: true,
       },
     ],
@@ -365,7 +346,7 @@ const withActivityFields = (item, kind) => ({
   kind,
   is_locked: false,
   total_points: item.proofs.length * 100,
-  proofs: withProofDefaults(item.proofs),
+  proofs: item.proofs.map(({ id, ...snapshot }) => proofFromSnapshot(id, snapshot)),
 })
 
 export const getSandboxAssignments = (sessionStart = Date.now()) => (

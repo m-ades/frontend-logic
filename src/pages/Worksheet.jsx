@@ -34,7 +34,7 @@ function SandboxWorksheetContent() {
       isLocked={currentWorksheet.isLocked ?? currentWorksheet.is_locked ?? false}
       showPolicyInfo
     >
-      <ProblemTabs sheet={sheet} progress={progress} canGrantAttempts={isInstructor} />
+      <ProblemTabs sheet={sheet} progress={progress} isInstructorView={isInstructor} />
     </WorksheetLayout>
   )
 }

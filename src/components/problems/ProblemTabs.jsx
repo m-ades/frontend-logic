@@ -67,6 +67,8 @@ export default function ProblemTabs({
   const groupQuestionsByType = worksheet.groupQuestionsByType ?? false
   const layoutDispatch = useLayoutDispatch()
   const activeProblemType = proofs[currentProofIndex]?.type ?? null
+  // the demo sheet has no create handler so it only edits
+  const canCreateQuestions = isInstructorView && Boolean(onQuestionCreated)
 
   React.useEffect(() => {
     updateRulebookForProblem(layoutDispatch, activeProblemType)
@@ -291,7 +293,7 @@ export default function ProblemTabs({
           }}>
             {(isInstructorView || canGrantAttempts) && (
               <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 0.5, pb: 1, px: 1 }}>
-                {isInstructorView && (
+                {canCreateQuestions && (
                   <Button
                     size="small"
                     startIcon={<AddIcon />}
@@ -330,7 +332,7 @@ export default function ProblemTabs({
                     Extra attempts
                   </Button>
                 )}
-                {isInstructorView && (
+                {canCreateQuestions && (
                   <>
                     <Menu
                       anchorEl={createAnchorEl}
