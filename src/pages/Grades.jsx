@@ -68,8 +68,8 @@ export default function Grades() {
   const overallPercentage = useMemo(() => {
     if (assignmentPercents.length === 0) return 0
     const forAverage =
-      assignmentPercents.length >= 3
-        ? [...assignmentPercents].sort((a, b) => a - b).slice(2)
+      assignmentPercents.length >= 4
+        ? [...assignmentPercents].sort((a, b) => a - b).slice(3)
         : assignmentPercents
     return forAverage.reduce((s, p) => s + p, 0) / forAverage.length
   }, [assignmentPercents])

@@ -239,8 +239,8 @@ export default function Dashboard() {
     let overallPercent = null
     let scoresForAverage = assignmentPercents.map((a) => a.percent)
     if (scoresForAverage.length > 0) {
-      if (scoresForAverage.length >= 3) {
-        scoresForAverage = [...scoresForAverage].sort((a, b) => a - b).slice(2)
+      if (scoresForAverage.length >= 4) {
+        scoresForAverage = [...scoresForAverage].sort((a, b) => a - b).slice(3)
       }
       overallPercent = scoresForAverage.reduce((s, p) => s + p, 0) / scoresForAverage.length
     }
@@ -257,7 +257,7 @@ export default function Dashboard() {
           })()
     const lowestScores = [...assignmentPercents]
       .sort((a, b) => a.percent - b.percent)
-      .slice(0, 2)
+      .slice(0, 3)
     const lowestGrade = lowestScores[0] ?? null
     const assignmentsData = analyticsData?.assignments ?? {}
     const pastDueDateCount = assignmentsData.pastDueDateCount ?? assignmentsData.overdue ?? 0
@@ -437,7 +437,7 @@ export default function Dashboard() {
                   <br />
                   Unattempted work counts as 0%.
                   <br />
-                  Lowest 2 scores dropped after 3+ assignments.
+                  Lowest 3 scores dropped after 4+ assignments.
                 </Typography>
                 <Typography variant="body2" color="text.secondary">
                   {gradeOverview.total
@@ -454,6 +454,12 @@ export default function Dashboard() {
                   Second lowest:{' '}
                   {gradeOverview.lowestScores?.[1]
                     ? `${formatNumber(gradeOverview.lowestScores[1].percent)}%${gradeOverview.lowestScores[1].title ? ` (${gradeOverview.lowestScores[1].title})` : ''}`
+                    : '—'}
+                </Typography>
+                <Typography variant="body2" color="text.secondary">
+                  Third lowest:{' '}
+                  {gradeOverview.lowestScores[2]
+                    ? `${formatNumber(gradeOverview.lowestScores[2].percent)}% (${gradeOverview.lowestScores[2].title})`
                     : '—'}
                 </Typography>
               </Box>

@@ -52,11 +52,11 @@ export const buildGradebookSummary = (assignments, grades, now) => {
     return isPastDue(assignment, now) ? 0 : null
   })
   const students = [...CLASSMATE_SCORES, ownScores]
-  // two lowest scores drop once a student has three
+  // three lowest scores drop once a student has four
   const studentAverages = students
     .map((scores) => scores.filter((_, index) => isPastDue(assignments[index], now)).sort((a, b) => a - b))
     .filter((scores) => scores.length > 0)
-    .map((scores) => average(scores.length >= 3 ? scores.slice(2) : scores))
+    .map((scores) => average(scores.length >= 4 ? scores.slice(3) : scores))
   return {
     assignments: assignments.map((assignment, index) => {
       const fractions = students.map((scores) => scores[index]).filter((score) => score != null).map((score) => score / 100)
