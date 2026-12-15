@@ -191,7 +191,7 @@ export async function fetchCourseAssignmentsAndPractices(courseId) {
 }
 
 export async function fetchCourseGradebook(courseId) {
-  const data = await fetchJson(`/api/analytics/gradebook?courseId=${courseId}&dropLowestN=2`);
+  const data = await fetchJson(`/api/analytics/gradebook?courseId=${courseId}&dropLowestN=3`);
   const students = (data?.students || []).map((student) => {
     const grades = {};
     const submittedAssignments = {};
