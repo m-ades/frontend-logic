@@ -143,7 +143,6 @@ export function InstructorSandboxLayout({ children }) {
       deletePractice: sandbox.deletePractice,
       updateCourseSettings: sandbox.updateCourseSettings,
       saveCourseSettings: sandbox.updateCourseSettings,
-      toggleArchiveCourse: sandbox.toggleArchiveCourse,
       addStudentToCourse: sandbox.addStudent,
       bulkAddStudents: sandbox.bulkAddStudents,
       removeStudentFromCourse: sandbox.removeStudent,

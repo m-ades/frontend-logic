@@ -30,14 +30,6 @@ export default function InstructorControls() {
     setTimeout(() => setShowSuccess(false), 3000);
   };
 
-  const handleArchiveCourse = async (courseId, archive = true) => {
-    await courseActions.toggleArchiveCourse?.(courseId, archive);
-
-    setShowSuccess(true);
-    setTimeout(() => setShowSuccess(false), 3000);
-  };
-
-
   if (!activeCourse) {
     return (
       <Box>
@@ -96,7 +88,7 @@ export default function InstructorControls() {
       {/* Course Status */}
       <CourseStatusSection
         course={activeCourse}
-        onArchive={handleArchiveCourse}
+        onSave={handleSave}
       />
     </Box>
   );

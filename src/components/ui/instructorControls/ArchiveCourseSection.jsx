@@ -1,156 +1,35 @@
 import { useState } from "react";
-import {
-  Box,
-  Typography,
-  Button,
-  Dialog,
-  DialogTitle,
-  DialogContent,
-  DialogActions,
-  Alert,
-  Chip,
-  Stack,
-} from "@mui/material";
-import { Archive, AlertTriangle } from "lucide-react";
+import { Button, Chip, Dialog, DialogActions, DialogContent, DialogTitle, Stack } from "@mui/material";
 
-export default function ArchiveCourseSection({ course, onArchive }) {
-  const [confirmDialogOpen, setConfirmDialogOpen] = useState(false);
-
-  const isArchived = course.status === "past";
-
-  const handleArchiveClick = () => {
-    setConfirmDialogOpen(true);
-  };
-
-  const handleConfirmArchive = () => {
-    onArchive(course.id);
-    setConfirmDialogOpen(false);
-  };
-
-  const handleUnarchive = () => {
-    onArchive(course.id, false); // Unarchive
-  };
+export default function ArchiveCourseSection({ course, onSave }) {
+  const [confirming, setConfirming] = useState(false);
+  const archived = course.status === "past";
 
   return (
-    <Box>
-      <Stack spacing={2}>
-        <Box sx={{ display: "flex", alignItems: "center", gap: 2 }}>
-          <Typography variant="body1" sx={{ flex: 1 }}>
-            {isArchived ? (
-              <>
-                This course is currently <strong>archived</strong>. Students
-                cannot access assignments or submit work.
-              </>
-            ) : (
-              <>
-                Archive this course to mark it as completed and prevent student
-                submissions.
-              </>
-            )}
-          </Typography>
-          <Chip
-            label={isArchived ? "Archived" : "Active"}
-            color={isArchived ? "default" : "success"}
-            size="small"
-          />
-        </Box>
-
-        {isArchived ? (
-          <Button
-            variant="outlined"
-            color="primary"
-            startIcon={<Archive size={18} />}
-            onClick={handleUnarchive}
-            sx={{ alignSelf: "flex-start" }}
-          >
-            Unarchive Course
-          </Button>
-        ) : (
-          <Button
-            variant="outlined"
-            color="warning"
-            startIcon={<Archive size={18} />}
-            onClick={handleArchiveClick}
-            sx={{ alignSelf: "flex-start" }}
-          >
-            Archive Course
-          </Button>
-        )}
-      </Stack>
-
-      {/* Confirmation Dialog */}
-      <Dialog
-        open={confirmDialogOpen}
-        onClose={() => setConfirmDialogOpen(false)}
-        maxWidth="sm"
-        fullWidth
+    <Stack direction="row" alignItems="center" spacing={2}>
+      <Chip label={archived ? "Archived" : "Active"} color={archived ? "default" : "success"} size="small" />
+      <Button
+        variant="outlined"
+        color={archived ? "primary" : "warning"}
+        onClick={() => archived ? onSave({ status: "current" }) : setConfirming(true)}
       >
-        <DialogTitle>
-          <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-            <AlertTriangle size={24} color="#ed6c02" />
-            <Typography variant="h6" component="div" fontWeight={600}>
-              Archive Course?
-            </Typography>
-          </Box>
-        </DialogTitle>
-
+        {archived ? "Unarchive course" : "Archive course"}
+      </Button>
+      <Dialog open={confirming} onClose={() => setConfirming(false)}>
+        <DialogTitle>Archive {course.code}?</DialogTitle>
         <DialogContent>
-          <Stack spacing={2}>
-            <Alert severity="warning">
-              Archiving this course will prevent students from accessing
-              assignments and submitting work.
-            </Alert>
-
-            <Typography variant="body1">
-              Are you sure you want to archive <strong>{course.name}</strong> (
-              {course.code})?
-            </Typography>
-
-            <Box
-              sx={{
-                p: 2,
-                backgroundColor: "action.hover",
-                borderRadius: 1,
-              }}
-            >
-              <Typography variant="body2" color="text.secondary">
-                <strong>What happens when you archive:</strong>
-              </Typography>
-              <ul style={{ margin: "8px 0 0 0", paddingLeft: 20 }}>
-                <li>
-                  <Typography variant="body2" color="text.secondary">
-                    Course moves to "Archived Courses" section
-                  </Typography>
-                </li>
-                <li>
-                  <Typography variant="body2" color="text.secondary">
-                    Students can view grades but cannot submit assignments
-                  </Typography>
-                </li>
-                <li>
-                  <Typography variant="body2" color="text.secondary">
-                    You can unarchive the course at any time
-                  </Typography>
-                </li>
-              </ul>
-            </Box>
-          </Stack>
+          Enrollment closes. Students can review assignments and grades but cannot save or submit work.
         </DialogContent>
-
-        <DialogActions sx={{ px: 3, pb: 2 }}>
-          <Button onClick={() => setConfirmDialogOpen(false)} color="inherit">
-            Cancel
-          </Button>
-          <Button
-            onClick={handleConfirmArchive}
-            variant="contained"
-            color="warning"
-            startIcon={<Archive size={18} />}
-          >
-            Archive Course
+        <DialogActions>
+          <Button onClick={() => setConfirming(false)}>Cancel</Button>
+          <Button color="warning" variant="contained" onClick={() => {
+            setConfirming(false);
+            onSave({ status: "past" });
+          }}>
+            Archive course
           </Button>
         </DialogActions>
       </Dialog>
-    </Box>
+    </Stack>
   );
 }

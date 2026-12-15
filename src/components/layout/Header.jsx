@@ -98,7 +98,7 @@ export default function Header({ onSignOut }) {
                   noWrap
                   sx={{ fontWeight: 600, display: "block", minWidth: 0 }}
                 >
-                  {activeCourse.code}
+                  {activeCourse.code}{activeCourse.status === "past" && " · Archived"}
                 </Link>
                 <Link
                   component={RouterLink}

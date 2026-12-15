@@ -257,7 +257,6 @@ export async function updateCourse(courseId, updates) {
       DEFAULT_LOGIC_SYSTEM
     );
   }
-  if (typeof updates.is_active === "boolean") payload.is_active = updates.is_active;
   if (updates.status) payload.is_active = updates.status === "current";
   if (Number.isInteger(updates.dropLowestN)) payload.drop_lowest_n = updates.dropLowestN;
 
@@ -439,16 +438,6 @@ function coursesReducer(state, action) {
           [action.courseId]: action.payload,
         },
       };
-    case "ARCHIVE_COURSE":
-      return {
-        ...state,
-        courses: state.courses.map((course) =>
-          course.id === action.courseId
-            ? { ...course, status: action.archive ? "past" : "current" }
-            : course
-        ),
-      };
-
     case "UPDATE_COURSE_NAME":
       return {
         ...state,
@@ -626,30 +615,6 @@ export function updateCourseSettings(dispatch, courseId, settings) {
 }
 
 // ============================================================================
-// ASYNC ACTION CREATOR
-// ============================================================================
-// Archive or unarchive a course
-export async function toggleArchiveCourse(dispatch, courseId, archive = true) {
-  try {
-    dispatch({ type: "SET_LOADING", payload: true });
-
-    await archiveCourse(courseId, archive);
-
-    dispatch({
-      type: "ARCHIVE_COURSE",
-      courseId,
-      archive,
-    });
-
-    dispatch({ type: "SET_LOADING", payload: false });
-  } catch (error) {
-    dispatch({ type: "SET_ERROR", payload: error.message });
-    console.error(
-      `Failed to ${archive ? "archive" : "unarchive"} course ${courseId}:`,
-      error
-    );
-  }
-}
 // Create a new course
 export async function addNewCourse(dispatch, courseData) {
   try {
@@ -922,19 +887,4 @@ export async function createCourse(courseData) {
 
   const mapped = mapCourseRecord(created, Number(created?.id ?? 0));
   return courseData.color ? { ...mapped, color: courseData.color } : mapped;
-}
-
-// ============================================================================
-// ARCHIVE COURSE API FUNCTION
-// ============================================================================
-
-export async function archiveCourse(courseId, archive = true) {
-  const updated = await updateCourse(courseId, {
-    is_active: !archive,
-  });
-
-  return {
-    id: updated.id,
-    status: updated.status,
-  };
 }

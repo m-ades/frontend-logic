@@ -2,7 +2,7 @@ import { Typography, CardContent, Divider } from "@mui/material";
 import ThemedCard from "../../../components/ui/ThemedCard.jsx";
 import ArchiveCourseSection from "./ArchiveCourseSection";
 
-export default function CourseStatusSection({ course, onArchive }) {
+export default function CourseStatusSection({ course, onSave }) {
   return (
     <ThemedCard sx={{ mb: 3 }}>
       <CardContent>
@@ -11,7 +11,7 @@ export default function CourseStatusSection({ course, onArchive }) {
         </Typography>
         <Divider sx={{ mb: 3 }} />
 
-        <ArchiveCourseSection course={course} onArchive={onArchive} />
+        <ArchiveCourseSection course={course} onSave={onSave} />
       </CardContent>
     </ThemedCard>
   );

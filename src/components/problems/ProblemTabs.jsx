@@ -63,7 +63,7 @@ export default function ProblemTabs({
   const { total, completionPercent, gradeLabel, isOverdue } = progress
   const proofs = worksheet.proofs
   const assignmentId = worksheet.id
-  const isAssignmentLocked = !canSubmitWhileLocked && (worksheet.isLocked ?? false)
+  const isAssignmentLocked = sheet.readOnly || (!canSubmitWhileLocked && worksheet.isLocked)
   const groupQuestionsByType = worksheet.groupQuestionsByType ?? false
   const layoutDispatch = useLayoutDispatch()
   const activeProblemType = proofs[currentProofIndex]?.type ?? null
@@ -429,6 +429,7 @@ export default function ProblemTabs({
             score: displayScoreForProof(proof, questionScores[proof.questionId]),
             total: proofs.length,
             isAssignmentLocked,
+            readOnly: sheet.readOnly,
             isInstructorView,
             onQuestionSaved,
             onPrev: idx === 0 ? null : () => handleTabChange(null, idx - 1),
@@ -463,7 +464,7 @@ export default function ProblemTabs({
                       <LogicProblem
                         proof={proof}
                         savedState={getSavedProofState(proof.id)}
-                        onStateChange={(state, options) => handleProofStateChange(proof.id, state, {
+                        onStateChange={sheet.readOnly ? undefined : (state, options) => handleProofStateChange(proof.id, state, {
                           assignmentQuestionId: proof.questionId,
                           immediate: Boolean(options?.immediate),
                         })}

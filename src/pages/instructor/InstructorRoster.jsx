@@ -92,6 +92,7 @@ export default function InstructorRoster() {
     }
   };
 
+  const enrollmentClosed = activeCourse?.status === "past";
   const isInstructor = activeCourse?.role === "instructor";
 
   // Show message if no active course
@@ -113,8 +114,8 @@ export default function InstructorRoster() {
       {/* Header */}
       <RosterHeader
         courseCode={activeCourse?.code}
-        onAddStudent={() => setAddDialogOpen(true)}
-        onImport={() => setImportDialogOpen(true)}
+        onAddStudent={enrollmentClosed ? undefined : () => setAddDialogOpen(true)}
+        onImport={enrollmentClosed ? undefined : () => setImportDialogOpen(true)}
         onExport={handleExportRoster}
       />
 
@@ -134,7 +135,7 @@ export default function InstructorRoster() {
         students={filteredStudents}
         onStudentClick={handleStudentClick}
         onMenuClick={handleMenuClick}
-        onAddStudent={() => setAddDialogOpen(true)}
+        onAddStudent={enrollmentClosed ? undefined : () => setAddDialogOpen(true)}
         getStudentStats={getRosterStudentStats}
         searchQuery={searchQuery}
       />
