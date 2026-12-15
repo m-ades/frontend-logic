@@ -38,7 +38,7 @@ export default function EmbeddedPracticePane({
   const isLoading = !isSandbox && liveSheet.isLoading
   const loadError = isSandbox ? '' : liveSheet.loadError
   const progress = worksheetProgress(sheet.worksheet, sheet.completedProofs, sheet.questionScores)
-  useAssignmentSession(isSandbox ? null : sheet.worksheet?.id, getActiveUserId())
+  useAssignmentSession(isSandbox || sheet.readOnly ? null : sheet.worksheet?.id, getActiveUserId())
 
   if (!practiceOptions.length) {
     return (

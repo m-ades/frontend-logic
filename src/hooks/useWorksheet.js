@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { fetchJson, getActiveUserId } from '../utils/api.js'
+import { hasStaffAccess } from '../utils/auth.js'
 import { worksheetQuery } from './useWarmWorksheets.js'
 import { useAppRuntime } from './useAppRuntime.js'
 import { useActiveLogicSystem } from './useActiveLogicSystem.js'
@@ -104,7 +105,7 @@ export function useSandboxWorksheet(assignmentId) {
 }
 
 /*
-loads an assignment with the student's drafts and submissions and keeps it current
+load drafts and submissions and mark archived student worksheets read only
 submissions sync attempts and scores and reaching the limit fetches the now visible answers
 */
 export function useLiveWorksheet(assignmentId, { enabled = true } = {}) {
@@ -127,7 +128,8 @@ export function useLiveWorksheet(assignmentId, { enabled = true } = {}) {
   const [questionScores, setQuestionScores] = useState({})
   const [completedProofs, setCompletedProofs] = useState(() => new Set())
   // the runtime carries course state in live and sandbox pages alike
-  const { activeCourseId, courses = [] } = useAppRuntime().courseState ?? {}
+  const { courseState, user } = useAppRuntime()
+  const { activeCourseId, courses = [] } = courseState ?? {}
   const courseId = activeCourseId
   const courseIdForApi = activeCourseId ?? null
   const activeCourse = useMemo(
@@ -460,6 +462,7 @@ export function useLiveWorksheet(assignmentId, { enabled = true } = {}) {
     onQuestionSaved: (questionId) => currentWorksheet?.id && refreshQuestionSolutions(currentWorksheet.id, questionId),
     onQuestionCreated: handleQuestionCreated,
     course: activeCourse,
+    readOnly: activeCourse?.status === 'past' && !hasStaffAccess(user, activeCourse.role),
     logicSystem: courseLogicSystem,
   }
 }

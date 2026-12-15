@@ -43,9 +43,9 @@ export default function StudentsTable({
           <Typography variant="body2" color="text.secondary" mb={2}>
             {searchQuery
               ? "Try a different search query"
-              : "Add students to get started"}
+              : onAddStudent ? "Add students to get started" : "Enrollment closed"}
           </Typography>
-          {!searchQuery && (
+          {!searchQuery && onAddStudent && (
             <Button
               variant="contained"
               startIcon={<Plus size={20} />}

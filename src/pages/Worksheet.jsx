@@ -70,7 +70,7 @@ function RealWorksheetContent() {
   const staleSessionEndRef = useRef(null)
   const idleTimeoutIdRef = useRef(null)
   const scheduleIdleTimeoutRef = useRef(() => {})
-  const activeUserId = getActiveUserId()
+  const activeUserId = sheet.readOnly ? null : getActiveUserId()
   const isMountedRef = useRef(true)
   const currentProof = currentWorksheet?.proofs[currentProofIndex]
   const backTarget = location?.state?.returnTo || assignmentsPath

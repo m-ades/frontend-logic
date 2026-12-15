@@ -26,7 +26,7 @@ export default function ProblemSetButtons({
   sx = {},
   scoreLabel,
 }) {
-  const { onPrev, onNext, isAssignmentLocked = false } = useProblem()
+  const { onPrev, onNext, readOnly, isAssignmentLocked = false } = useProblem()
   const { isChecking, attemptCount, attemptLimit } = checker
   const attemptsLeft = Math.max(0, attemptLimit - attemptCount)
   return (
@@ -54,7 +54,7 @@ export default function ProblemSetButtons({
         <Button
           variant="outlined"
           onClick={onStartOver}
-          disabled={isChecking || attemptsLeft === 0}
+          disabled={readOnly || isChecking || attemptsLeft === 0}
           sx={actionButtonSx}
         >
           Clear Answer
@@ -71,7 +71,9 @@ export default function ProblemSetButtons({
         )}
       </Stack>
       <Typography variant="caption" sx={{ fontSize: '0.75rem', color: 'text.primary', textAlign: 'left' }}>
-        Attempts left: {attemptsLeft}/{attemptLimit} | Assignment grade updates with each submitted answer.
+        {readOnly ? 'Archived course. Changes are not saved.' : (
+          <>Attempts left: {attemptsLeft}/{attemptLimit} | Assignment grade updates with each submitted answer.</>
+        )}
       </Typography>
     </Stack>
   )

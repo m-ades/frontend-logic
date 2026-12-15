@@ -577,15 +577,6 @@ export function InstructorSandboxProvider({ children }) {
     }))
   }
 
-  const toggleArchiveCourse = async (courseId, archive = true) => {
-    setState((prev) => ({
-      ...prev,
-      courses: prev.courses.map((course) => (
-        course.id === courseId ? { ...course, status: archive ? 'past' : 'current' } : course
-      )),
-    }))
-  }
-
   const addStudent = async (courseId, studentData) => {
     let created = null
     setState((prev) => {
@@ -982,7 +973,6 @@ export function InstructorSandboxProvider({ children }) {
     duplicatePractice,
     deletePractice,
     updateCourseSettings,
-    toggleArchiveCourse,
     addStudent,
     bulkAddStudents,
     removeStudent,

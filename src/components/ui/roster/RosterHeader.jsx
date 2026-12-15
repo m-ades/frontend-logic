@@ -31,6 +31,7 @@ export default function RosterHeader({
         <Button
           variant="outlined"
           startIcon={<Upload size={18} />}
+          disabled={!onImport}
           onClick={onImport}
           size="small"
         >
@@ -47,6 +48,7 @@ export default function RosterHeader({
         <Button
           variant="contained"
           startIcon={<Plus size={20} />}
+          disabled={!onAddStudent}
           onClick={onAddStudent}
         >
           Add Student

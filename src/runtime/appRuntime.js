@@ -9,7 +9,6 @@ import {
   resetCourses,
   saveCourseSettings,
   setActiveCourse,
-  toggleArchiveCourse,
   updateEnrollmentRole,
 } from "../context/CoursesContext.jsx";
 import { fetchJson } from "../utils/api.js";
@@ -91,7 +90,6 @@ export function createAppRuntime({ coursesDispatch, coursesState, routeKind, use
     updateCourseSettings: (courseId, payload) =>
       coursesDispatch({ type: "UPDATE_COURSE_SETTINGS", courseId, payload }),
     saveCourseSettings: async (courseId, settings) => saveCourseSettings(coursesDispatch, courseId, settings),
-    toggleArchiveCourse: async (courseId, archive = true) => toggleArchiveCourse(coursesDispatch, courseId, archive),
     addStudentToCourse: async (courseId, studentData) => addStudentToCourse(coursesDispatch, courseId, studentData),
     removeStudentFromCourse: async (courseId, studentId) => removeStudentFromCourse(coursesDispatch, courseId, studentId),
     createAssignment: async (courseId, formData) => {
