@@ -28,6 +28,7 @@ export const SANDBOX_COURSE = {
   code: 'LOGIC-DEMO',
   semester: 'Demo Session',
   status: 'current',
+  dropLowestN: 2,
   studentCount: 16,
   color: '#536DFE',
   logicSystem: 'fitch',

@@ -69,6 +69,7 @@ const mapCourseRecord = (course, index) => ({
   logicSystem: normalizeLogicSystem(course.logic_system, DEFAULT_LOGIC_SYSTEM),
   logic_system: normalizeLogicSystem(course.logic_system, DEFAULT_LOGIC_SYSTEM),
   status: course.is_active ? "current" : "past",
+  dropLowestN: course.drop_lowest_n,
   createdAt: course.created_at,
   studentCount: Number(course.student_count) || 0,
   color: COURSE_COLORS[index % COURSE_COLORS.length],
@@ -191,7 +192,7 @@ export async function fetchCourseAssignmentsAndPractices(courseId) {
 }
 
 export async function fetchCourseGradebook(courseId) {
-  const data = await fetchJson(`/api/analytics/gradebook?courseId=${courseId}&dropLowestN=3`);
+  const data = await fetchJson(`/api/analytics/gradebook?courseId=${courseId}`);
   const students = (data?.students || []).map((student) => {
     const grades = {};
     const submittedAssignments = {};
@@ -258,6 +259,7 @@ export async function updateCourse(courseId, updates) {
   }
   if (typeof updates.is_active === "boolean") payload.is_active = updates.is_active;
   if (updates.status) payload.is_active = updates.status === "current";
+  if (Number.isInteger(updates.dropLowestN)) payload.drop_lowest_n = updates.dropLowestN;
 
   const updated = await fetchJson(`/api/courses/${courseId}`, {
     method: "PUT",
@@ -800,17 +802,33 @@ export async function loadCourseData(dispatch, courseId, courseRole) {
   }
 }
 
-// Update course settings via API
+/*
+apply saved settings and reload the gradebook when the drop count changes
+propagate save errors and mark the course unavailable if the gradebook cannot reload
+*/
 export async function saveCourseSettings(dispatch, courseId, settings) {
+  const epoch = coursesEpoch;
+  dispatch({ type: "SET_LOADING", payload: true });
   try {
-    dispatch({ type: "SET_LOADING", payload: true });
-
-    await updateCourse(courseId, settings);
+    const updated = await updateCourse(courseId, settings);
+    if (epoch !== coursesEpoch) return;
+    if (settings.dropLowestN !== undefined && updated.dropLowestN !== settings.dropLowestN) {
+      throw new Error("The course did not save the drop count.");
+    }
     dispatch({ type: "UPDATE_COURSE_SETTINGS", courseId, payload: settings });
-    dispatch({ type: "SET_LOADING", payload: false });
-  } catch (error) {
-    dispatch({ type: "SET_ERROR", payload: error.message });
-    console.error(`Failed to update course ${courseId}:`, error);
+    if (settings.dropLowestN !== undefined) {
+      queryClient.invalidateQueries({ queryKey: gradebookSummaryQuery(courseId).queryKey });
+      try {
+        const gradebook = await fetchCourseGradebook(courseId);
+        if (epoch === coursesEpoch) setGradebook(dispatch, courseId, gradebook);
+      } catch (error) {
+        if (epoch !== coursesEpoch) return;
+        dispatch({ type: "SET_COURSE_STATUS", courseId, status: "error" });
+        throw error;
+      }
+    }
+  } finally {
+    if (epoch === coursesEpoch) dispatch({ type: "SET_LOADING", payload: false });
   }
 }
 

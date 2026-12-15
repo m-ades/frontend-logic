@@ -50,6 +50,7 @@ export const INSTRUCTOR_SANDBOX_COURSE = {
   code: 'CSCI/PHILO 275',
   semester: 'Spring 2027 Demo',
   status: 'current',
+  dropLowestN: 2,
   createdAt: addDays(now, -45),
   studentCount: 15,
   color: '#536DFE',

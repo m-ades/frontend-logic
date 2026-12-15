@@ -1,5 +1,7 @@
 import { percentile } from '../utils/numberUtils.js'
-import { CLASSMATE_SCORES } from './mockData.js'
+import { calculateAverage } from '../utils/GradebookUtils.js'
+import { dropLowest } from '@logic-app/logic-engine/grading.js'
+import { CLASSMATE_SCORES, SANDBOX_COURSE } from './mockData.js'
 
 const UPCOMING_WINDOW_MS = 14 * 24 * 60 * 60 * 1000
 
@@ -7,6 +9,25 @@ const UPCOMING_WINDOW_MS = 14 * 24 * 60 * 60 * 1000
 export const isPastDue = (assignment, now = Date.now()) => now > Date.parse(assignment.due_at)
 
 const average = (values) => values.reduce((sum, value) => sum + value, 0) / values.length
+
+/*
+calculate demo averages using individual deadlines and the course drop count
+count missing work as zero and return a null average for students without eligible scores
+*/
+export function buildInstructorGradebook({ students, assignments, dropLowestN, deadlines, accommodations }, now = Date.now()) {
+  const published = assignments.filter((assignment) => !assignment.isLocked && assignment.questionCount > 0)
+  return students.map((student) => {
+    const extraDays = accommodations?.[student.id]?.extra_late_days ?? 0
+    const scores = []
+    for (const assignment of published) {
+      const due = Date.parse(assignment.dueAt)
+      const extension = deadlines?.[student.id]?.[assignment.id]?.extension_due_at
+      const adjusted = Math.max(due, Date.parse(extension) || due) + extraDays * 86400000
+      if (adjusted < now) scores.push(student.grades[assignment.id] ?? 0)
+    }
+    return { ...student, average: calculateAverage(dropLowest(scores, dropLowestN)) }
+  })
+}
 
 // browser copy of the student dashboard route in backend/routes/analytics.js, cut to the fields the dashboard reads
 export const buildStudentDashboard = (assignments, grades, now) => {
@@ -52,11 +73,10 @@ export const buildGradebookSummary = (assignments, grades, now) => {
     return isPastDue(assignment, now) ? 0 : null
   })
   const students = [...CLASSMATE_SCORES, ownScores]
-  // three lowest scores drop once a student has four
   const studentAverages = students
-    .map((scores) => scores.filter((_, index) => isPastDue(assignments[index], now)).sort((a, b) => a - b))
+    .map((scores) => scores.filter((_, index) => isPastDue(assignments[index], now)))
     .filter((scores) => scores.length > 0)
-    .map((scores) => average(scores.length >= 4 ? scores.slice(3) : scores))
+    .map((scores) => average(dropLowest(scores, SANDBOX_COURSE.dropLowestN)))
   return {
     assignments: assignments.map((assignment, index) => {
       const fractions = students.map((scores) => scores[index]).filter((score) => score != null).map((score) => score / 100)

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Box, Typography, Alert } from "@mui/material";
 import CourseInfoSection from "../../components/ui/instructorControls/CourseInfoSection";
 import GradingScaleSection from "../../components/ui/instructorControls/GradingScaleSection";
+import DropLowestSection from "../../components/ui/instructorControls/DropLowestSection";
 import LatePolicySection from "../../components/ui/instructorControls/LatePolicySection";
 import CourseStatusSection from "../../components/ui/instructorControls/CourseStatusSection";
 import { useAppRuntime } from "../../hooks/useAppRuntime.js";
@@ -16,7 +17,14 @@ export default function InstructorControls() {
   const [errors, setErrors] = useState([]);
 
   const handleSave = async (settings) => {
-    await courseActions.saveCourseSettings?.(activeCourseId, settings);
+    setShowSuccess(false);
+    setErrors([]);
+    try {
+      await courseActions.saveCourseSettings(activeCourseId, settings);
+    } catch (error) {
+      setErrors([error.message]);
+      return;
+    }
 
     setShowSuccess(true);
     setTimeout(() => setShowSuccess(false), 3000);
@@ -74,6 +82,12 @@ export default function InstructorControls() {
         course={activeCourse}
         onSave={handleSave}
         onError={setErrors}
+      />
+
+      <DropLowestSection
+        key={activeCourseId}
+        course={activeCourse}
+        onSave={courseActions.saveCourseSettings}
       />
 
       {/* Late Submission Policy */}

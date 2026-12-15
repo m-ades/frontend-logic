@@ -158,13 +158,7 @@ export function InstructorSandboxLayout({ children }) {
       getQuestionAttemptOverrides: sandbox.getQuestionAttemptOverrides,
       saveQuestionAttemptOverride: sandbox.saveQuestionAttemptOverride,
       updateAssignmentQuestion: sandbox.updateAssignmentQuestion,
-      loadInstructorDashboard: async (courseId) => {
-        const snapshot = sandbox.dashboardAnalyticsByCourse?.[courseId];
-        return {
-          analytics: snapshot?.analytics || { gradeSummary: null, assignmentStats: [], timeByCategory: [] },
-          gradebookSummary: snapshot?.gradebookSummary || [],
-        };
-      },
+      loadInstructorDashboard: async (courseId) => sandbox.dashboardAnalyticsByCourse[courseId],
     },
   }), [runtimePaths, sandbox]);
 
