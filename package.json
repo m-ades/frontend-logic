@@ -21,7 +21,7 @@
     "@emotion/styled": "^11.14.1",
     "@fontsource/geist-sans": "^5.2.5",
     "@js-temporal/polyfill": "^0.5.1",
-    "@logic-app/logic-engine": "file:vendor/logic-engine-6651ef58e2dff02b858d709050403d2271cd7eb3.tgz",
+    "@logic-app/logic-engine": "file:vendor/logic-engine-256f891c6094baf9ace7748ef182d19828d6d501.tgz",
     "@mui/icons-material": "^7.3.5",
     "@mui/material": "^7.3.5",
     "@mui/styles": "^5.15.14",

@@ -8,13 +8,14 @@ import {
   getInstructorSandboxPractices,
 } from '../sandbox/instructorSandboxData.js'
 import { proofFromSnapshot } from '../sandbox/mockData.js'
+import { buildInstructorGradebook } from '../sandbox/sandboxAnalytics.js'
 import { DEFAULT_LOGIC_SYSTEM, normalizeLogicSystem } from '../lib/logicSystems.js'
 import { splitEasternDateTime, toEasternIso } from '../utils/easternTime.js'
 import {
   buildPublicationPayload,
   projectPublicationState,
 } from '../utils/publicationPolicy.js'
-import { excludeNonStudents } from '../utils/GradebookUtils.js'
+import { calculateAverage, excludeNonStudents } from '../utils/GradebookUtils.js'
 import { formatChapterLabel, formatSubchapterLabel } from '../utils/chapterLabels.js'
 
 const STORAGE_KEY = 'logicapp_instructor_sandbox_state_v3'
@@ -193,6 +194,7 @@ export function InstructorSandboxProvider({ children }) {
 
     const courses = (state.courses || []).map((course) => ({
       ...course,
+      dropLowestN: course.dropLowestN ?? INSTRUCTOR_SANDBOX_COURSE.dropLowestN,
       studentCount: studentCountByCourse[course.id] ?? course.studentCount ?? 0,
     }))
 
@@ -204,6 +206,17 @@ export function InstructorSandboxProvider({ children }) {
         )),
       ])
     )
+
+    const gradebookByCourse = Object.fromEntries(courses.map(({ id, dropLowestN }) => [
+      id,
+      buildInstructorGradebook({
+        students: state.gradebookByCourse[id] ?? [],
+        assignments: assignmentsByCourse[id] ?? [],
+        dropLowestN,
+        deadlines: state.deadlinesByCourse[id],
+        accommodations: state.accommodationsByCourse[id],
+      }),
+    ]))
 
     const practicesByCourse = Object.fromEntries(
       Object.entries(state.practicesByCourse || {}).map(([courseId, practices]) => {
@@ -231,12 +244,13 @@ export function InstructorSandboxProvider({ children }) {
       activeCourseId: state.activeCourseId,
       assignmentsByCourse,
       practicesByCourse,
-      gradebookByCourse: state.gradebookByCourse || {},
+      gradebookByCourse,
       loading: false,
       error: null,
       initialized: true,
     }
-  }, [state.activeCourseId, state.assignmentsByCourse, state.courses, state.gradebookByCourse, state.practicesByCourse])
+  }, [state.activeCourseId, state.assignmentsByCourse, state.courses, state.gradebookByCourse,
+    state.practicesByCourse, state.deadlinesByCourse, state.accommodationsByCourse])
 
   const gradebookSummaryByCourse = useMemo(() => (
     Object.fromEntries(
@@ -299,6 +313,7 @@ export function InstructorSandboxProvider({ children }) {
             timeByCategory,
           },
           gradebookSummary: gradebookSummaryByCourse[courseId] || [],
+          classAverageWithDrop: calculateAverage(students.map((student) => student.average)),
         }]
       })
     )

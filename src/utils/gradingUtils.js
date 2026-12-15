@@ -1,4 +1,41 @@
 import { numberOrNull } from "./numberUtils.js";
+import { dropLowest, dropStartsAt } from "@logic-app/logic-engine/grading.js";
+
+// show when the selected drop count takes effect or indicate that drops are disabled
+export function describeDropPolicy(dropLowestN) {
+  const threshold = dropStartsAt(dropLowestN);
+  if (threshold === null) return "No scores dropped.";
+  const scores = dropLowestN === 1 ? "lowest score drops" : `lowest ${dropLowestN} scores drop`;
+  return `The ${scores} once ${threshold} assignments are past due.`;
+}
+
+/*
+return eligible scores and identify which ones the average excludes
+count missing work as zero after the adjusted due date
+return a null average when no scores qualify
+*/
+export function summarizeStudentGrades(grades, dropLowestN, now = Date.now()) {
+  const scores = [];
+  for (const grade of grades) {
+    const assignment = grade.Assignment;
+    if (assignment?.is_locked !== false || assignment.kind === "practice") continue;
+    const due = assignment.effective_due_at ?? assignment.policy?.due_at ?? assignment.due_at ?? assignment.due_date;
+    const max = grade.max_score ?? assignment.total_points;
+    if (!(Date.parse(due) < now && max > 0 && (assignment.total_points ?? max) > 0)) continue;
+    scores.push({
+      id: assignment.id,
+      title: assignment.title || "Assignment",
+      percent: ((grade.final_score ?? grade.raw_score ?? 0) / max) * 100,
+    });
+  }
+  const kept = dropLowest(scores, dropLowestN, (a, b) => a.percent - b.percent || a.id - b.id);
+  const counted = new Set(kept);
+  return {
+    scores,
+    dropped: scores.filter((score) => !counted.has(score)),
+    average: kept.length ? kept.reduce((sum, score) => sum + score.percent, 0) / kept.length : null,
+  };
+}
 
 // selects the highest lower bound cleared without rounding and returns no match for invalid grades
 function findGrade(percentage, gradingScale) {

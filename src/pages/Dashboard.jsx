@@ -33,7 +33,7 @@ import LeaderboardIcon from '@mui/icons-material/Leaderboard'
 import { formatDateTime, formatMinutes } from '../utils/formatting.js'
 import { fetchJson, getActiveUserId } from '../utils/api.js'
 import { isInstructorRole } from '../utils/auth.js'
-import { dropLowest } from '@logic-app/logic-engine/grading.js'
+import { describeDropPolicy, summarizeStudentGrades } from '../utils/gradingUtils.js'
 import { gradebookSummaryQuery, studentDashboardQuery } from '../context/CoursesContext.jsx'
 import ThemedCard from '../components/ui/ThemedCard.jsx'
 import { useAppRuntime } from '../hooks/useAppRuntime.js'
@@ -84,18 +84,9 @@ const defaultGradeOverview = {
   classAverage: null,
   completed: 0,
   total: 0,
-  lowestScores: [],
+  dropped: [],
 }
 const defaultReleaseOverview = { pastDuePercent: 0, remainingPercent: 0 }
-// averages begin at the adjusted due date while submissions use the later cutoff
-const isPastDue = (assignment, now = Date.now()) => {
-  // the server applies extensions and accommodations
-  const due = assignment?.effective_due_at ?? assignment?.due_at ?? assignment?.due_date
-  if (!due) return false
-  const dueTime = new Date(due).getTime()
-  if (Number.isNaN(dueTime)) return false
-  return now > dueTime
-}
 
 export default function Dashboard() {
   const theme = useTheme()
@@ -141,122 +132,24 @@ export default function Dashboard() {
     const gradebookSummary = Array.isArray(gradebookResponse)
       ? gradebookResponse
       : (gradebookResponse?.assignments ?? [])
-    const classAvgWithDrop =
-      !Array.isArray(gradebookResponse) && gradebookResponse != null
-        ? gradebookResponse.class_avg_with_drop
-        : null
-    const hasClassAvgWithDrop =
-      !Array.isArray(gradebookResponse) &&
-      gradebookResponse != null &&
-      Object.hasOwn(gradebookResponse, 'class_avg_with_drop')
-    const grades = (analyticsData?.assignmentGrades ?? []).filter((grade) => (
-      Number(grade.Assignment?.total_points ?? grade.max_score) > 0 &&
-      Number(grade.max_score) > 0
-    ))
-    const gradeMap = new Map(
-      (grades || []).map((g) => [g.assignment_id ?? g.Assignment?.id, g])
+    const { scores, average: overallPercent, dropped } = summarizeStudentGrades(
+      analyticsData.assignmentGrades ?? [], dropLowestN
     )
-    const unlockedSummary = gradebookSummary?.length
-      ? gradebookSummary.filter((a) => a.is_locked === false)
-      : []
-    const scoredSummary = unlockedSummary.filter((assignment) => (
-      Number(assignment.total_points ?? gradeMap.get(assignment.id)?.max_score) > 0 &&
-      isPastDue(gradeMap.get(assignment.id)?.Assignment ?? assignment)
-    ))
-    const timeline =
-      scoredSummary.length > 0
-        ? scoredSummary
-            .slice()
-            .sort((a, b) => {
-              const aDate = (a.due_at ?? a.due_date) ? new Date(a.due_at ?? a.due_date) : null
-              const bDate = (b.due_at ?? b.due_date) ? new Date(b.due_at ?? b.due_date) : null
-              if (aDate && bDate) return aDate - bDate
-              if (aDate) return -1
-              if (bDate) return 1
-              return (a.id ?? 0) - (b.id ?? 0)
-            })
-            .map((assignment) => {
-              const grade = gradeMap.get(assignment.id)
-              const total = grade?.max_score || 0
-              const score = grade?.final_score ?? grade?.raw_score ?? null
-              const fallbackPercent = total > 0 && score !== null ? score / total : null
-              return {
-                id: assignment.id,
-                title: assignment.title || 'Assignment',
-                avgPercent:
-                  assignment.avg_percent != null ? assignment.avg_percent * 100 : null,
-                medianPercent:
-                  assignment.median_percent != null ? assignment.median_percent * 100 : null,
-                studentPercent: fallbackPercent != null ? fallbackPercent * 100 : null,
-              }
-            })
-        : (grades || [])
-            .filter((grade) => isPastDue(grade.Assignment || {}))
-            .map((grade) => {
-              const assignment = grade.Assignment || {}
-              const total = grade.max_score || 0
-              const score = grade.final_score ?? grade.raw_score ?? null
-              const percent = total > 0 && score !== null ? (score / total) * 100 : null
-              const date = assignment.due_at ?? assignment.due_date ?? grade.graded_at
-              return {
-                id: grade.assignment_id,
-                title: assignment.title || 'Assignment',
-                studentPercent: percent,
-                avgPercent: null,
-                medianPercent: null,
-                date,
-              }
-            })
-            .filter((item) => item.studentPercent != null)
-            .sort((a, b) => new Date(a.date) - new Date(b.date))
-    const assignmentPercents =
-      scoredSummary.length > 0
-        ? scoredSummary.map((assignment) => {
-            const grade = gradeMap.get(assignment.id)
-            const max = grade?.max_score ?? 0
-            const score = grade?.final_score ?? grade?.raw_score ?? null
-            const percent =
-              max > 0 && score != null ? (score / max) * 100 : 0
-            return { id: assignment.id, percent, title: assignment.title || 'Assignment' }
-          })
-        : (grades || [])
-            .filter((g) => g?.Assignment?.is_locked === false && isPastDue(g.Assignment))
-            .reduce((list, grade) => {
-              const max = grade?.max_score || 0
-              const score = grade?.final_score ?? grade?.raw_score
-              if (!max || score == null) return list
-              list.push({
-                id: grade.assignment_id,
-                percent: (score / max) * 100,
-                title: grade?.Assignment?.title || grade?.title || 'Assignment',
-              })
-              return list
-            }, [])
-    const totalAssignments =
-      unlockedSummary.length > 0
-        ? unlockedSummary.length
-        : analyticsData?.assignments?.total ?? gradebookSummary?.length ?? grades?.length ?? 0
-    const completedCount = analyticsData?.assignments?.completed ?? 0
-    let overallPercent = null
-    let scoresForAverage = assignmentPercents.map((a) => a.percent)
-    if (scoresForAverage.length > 0) {
-      scoresForAverage = dropLowest(scoresForAverage, dropLowestN)
-      overallPercent = scoresForAverage.reduce((s, p) => s + p, 0) / scoresForAverage.length
-    }
-    const classAverage =
-      hasClassAvgWithDrop
-        ? classAvgWithDrop
-        : (() => {
-            const vals = scoredSummary
-              .map((a) => a.avg_percent)
-              .filter((v) => v != null)
-            return vals.length > 0
-              ? (vals.reduce((sum, v) => sum + v, 0) / vals.length) * 100
-              : null
-          })()
-    const lowestScores = [...assignmentPercents]
-      .sort((a, b) => a.percent - b.percent)
-      .slice(0, dropLowestN)
+    const unlockedSummary = gradebookSummary.filter((assignment) => assignment.is_locked === false)
+    const summaryById = new Map(unlockedSummary.map((assignment) => [assignment.id, assignment]))
+    const timeline = scores.map(({ id, title, percent }) => {
+      const summary = summaryById.get(id)
+      return {
+        id,
+        title,
+        studentPercent: percent,
+        avgPercent: summary?.avg_percent != null ? summary.avg_percent * 100 : null,
+        medianPercent: summary?.median_percent != null ? summary.median_percent * 100 : null,
+      }
+    })
+    const totalAssignments = unlockedSummary.length || (analyticsData.assignments?.total ?? 0)
+    const completedCount = analyticsData.assignments?.completed ?? 0
+    const classAverage = gradebookResponse?.class_avg_with_drop ?? null
     const assignmentsData = analyticsData?.assignments ?? {}
     const pastDueDateCount = assignmentsData.pastDueDateCount ?? assignmentsData.overdue ?? 0
     const totalForWhatsLeft = assignmentsData.total ?? totalAssignments ?? 0
@@ -272,7 +165,7 @@ export default function Dashboard() {
         classAverage,
         completed: completedCount,
         total: totalAssignments,
-        lowestScores,
+        dropped,
       },
       releaseOverview: {
         pastDuePercent: roundNumber(pastDuePercent),
@@ -433,23 +326,19 @@ export default function Dashboard() {
                   <br />
                   Unattempted work counts as 0%.
                   <br />
-                  {dropLowestN > 0
-                    ? `Lowest ${dropLowestN === 1 ? 'score' : `${dropLowestN} scores`} dropped after 3+ assignments, keeping at least one.`
-                    : 'No scores dropped.'}
+                  {describeDropPolicy(dropLowestN)}
                 </Typography>
                 <Typography variant="body2" color="text.secondary">
                   {gradeOverview.total
                     ? `${gradeOverview.completed}/${gradeOverview.total} assignments completed`
                     : 'No assignments graded yet'}
                 </Typography>
-                {dropLowestN > 0 && (
+                {gradeOverview.dropped.length > 0 && (
                   <Typography variant="body2" color="text.secondary">
-                    Lowest scores:{' '}
-                    {gradeOverview.lowestScores.length > 0
-                      ? gradeOverview.lowestScores
-                        .map((score) => `${formatNumber(score.percent)}%${score.title ? ` (${score.title})` : ''}`)
-                        .join(', ')
-                      : '—'}
+                    Dropped:{' '}
+                    {gradeOverview.dropped
+                      .map((score) => `${formatNumber(score.percent)}% (${score.title})`)
+                      .join(', ')}
                   </Typography>
                 )}
               </Box>

@@ -17,7 +17,14 @@ export default function InstructorControls() {
   const [errors, setErrors] = useState([]);
 
   const handleSave = async (settings) => {
-    await courseActions.saveCourseSettings?.(activeCourseId, settings);
+    setShowSuccess(false);
+    setErrors([]);
+    try {
+      await courseActions.saveCourseSettings(activeCourseId, settings);
+    } catch (error) {
+      setErrors([error.message]);
+      return;
+    }
 
     setShowSuccess(true);
     setTimeout(() => setShowSuccess(false), 3000);
@@ -77,7 +84,11 @@ export default function InstructorControls() {
         onError={setErrors}
       />
 
-      <DropLowestSection course={activeCourse} onSave={handleSave} />
+      <DropLowestSection
+        key={activeCourseId}
+        course={activeCourse}
+        onSave={courseActions.saveCourseSettings}
+      />
 
       {/* Late Submission Policy */}
       <LatePolicySection course={activeCourse} onSave={handleSave} />

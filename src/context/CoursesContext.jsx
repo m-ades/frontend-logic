@@ -802,22 +802,33 @@ export async function loadCourseData(dispatch, courseId, courseRole) {
   }
 }
 
-// Update course settings via API
+/*
+apply saved settings and reload the gradebook when the drop count changes
+propagate save errors and mark the course unavailable if the gradebook cannot reload
+*/
 export async function saveCourseSettings(dispatch, courseId, settings) {
+  const epoch = coursesEpoch;
+  dispatch({ type: "SET_LOADING", payload: true });
   try {
-    dispatch({ type: "SET_LOADING", payload: true });
-
-    await updateCourse(courseId, settings);
-    dispatch({ type: "UPDATE_COURSE_SETTINGS", courseId, payload: settings });
-    // every average depends on the drop count
-    if (settings.dropLowestN !== undefined) {
-      queryClient.invalidateQueries({ queryKey: ["gradebook-summary", courseId] });
-      dispatch({ type: "SET_GRADEBOOK", courseId, payload: await fetchCourseGradebook(courseId) });
+    const updated = await updateCourse(courseId, settings);
+    if (epoch !== coursesEpoch) return;
+    if (settings.dropLowestN !== undefined && updated.dropLowestN !== settings.dropLowestN) {
+      throw new Error("The course did not save the drop count.");
     }
-    dispatch({ type: "SET_LOADING", payload: false });
-  } catch (error) {
-    dispatch({ type: "SET_ERROR", payload: error.message });
-    console.error(`Failed to update course ${courseId}:`, error);
+    dispatch({ type: "UPDATE_COURSE_SETTINGS", courseId, payload: settings });
+    if (settings.dropLowestN !== undefined) {
+      queryClient.invalidateQueries({ queryKey: gradebookSummaryQuery(courseId).queryKey });
+      try {
+        const gradebook = await fetchCourseGradebook(courseId);
+        if (epoch === coursesEpoch) setGradebook(dispatch, courseId, gradebook);
+      } catch (error) {
+        if (epoch !== coursesEpoch) return;
+        dispatch({ type: "SET_COURSE_STATUS", courseId, status: "error" });
+        throw error;
+      }
+    }
+  } finally {
+    if (epoch === coursesEpoch) dispatch({ type: "SET_LOADING", payload: false });
   }
 }
 
