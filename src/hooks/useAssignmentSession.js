@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { fetchJson } from '@/utils/api.js'
+import { fetchJson } from '@/utils/api.ts'
 
 /*
 purpose records time spent in one assignment across every worksheet surface

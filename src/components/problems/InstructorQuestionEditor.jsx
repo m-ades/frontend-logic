@@ -9,7 +9,7 @@ import {
   Stack,
   Typography,
 } from '@mui/material'
-import { fetchJson } from '../../utils/api.js'
+import { fetchJson } from '../../utils/api.ts'
 import { useAppRuntime } from '../../hooks/useAppRuntime.js'
 import {
   DEFAULT_LOGIC_SYSTEM,

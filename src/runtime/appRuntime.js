@@ -11,7 +11,7 @@ import {
   setActiveCourse,
   updateEnrollmentRole,
 } from "../context/CoursesContext.jsx";
-import { fetchJson } from "../utils/api.js";
+import { fetchJson } from "../utils/api.ts";
 import { buildBreadcrumbInfo, buildRuntimePaths } from "./sandboxRuntime.js";
 import { toEasternIso } from "../utils/easternTime.js";
 import { buildPublicationPayload } from "../utils/publicationPolicy.js";

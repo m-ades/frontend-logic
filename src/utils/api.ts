@@ -4,7 +4,25 @@ import { normalizeLogicTextData } from '../lib/logicText.js';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '';
 const USER_STORAGE_KEY = 'logicapp_current_user';
-let unauthorizedHandler = null;
+let unauthorizedHandler: (() => void) | null = null;
+
+interface StoredUser {
+  id?: number;
+  role?: string;
+}
+
+interface ApiOptions extends RequestInit {
+  timeoutMs?: number;
+}
+
+export class ApiError extends Error {
+  status: number;
+
+  constructor(message: string, status: number) {
+    super(message);
+    this.status = status;
+  }
+}
 
 export const API_CONFIG = {
   baseUrl: API_BASE_URL.replace(/\/$/, ''),
@@ -19,7 +37,7 @@ const getStorage = () => {
   return window.localStorage;
 };
 
-export function getStoredUser() {
+export function getStoredUser(): StoredUser | null {
   const storage = getStorage();
   if (!storage) return null;
   try {
@@ -31,7 +49,7 @@ export function getStoredUser() {
   }
 }
 
-export function setStoredUser(user) {
+export function setStoredUser(user: StoredUser) {
   const storage = getStorage();
   if (!storage || !user) return;
   try {
@@ -51,7 +69,7 @@ export function clearStoredUser() {
   }
 }
 
-export function setUnauthorizedHandler(handler) {
+export function setUnauthorizedHandler(handler: (() => void) | null) {
   unauthorizedHandler = handler;
 }
 
@@ -60,7 +78,7 @@ export function getActiveUserId() {
   return storedUser?.id ?? API_CONFIG.userId;
 }
 
-export async function fetchJson(path, options = {}) {
+export async function fetchJson<T = unknown>(path: string, options: ApiOptions = {}): Promise<T> {
   if (typeof window !== 'undefined' && window.location.pathname.startsWith('/sandbox')) {
     throw new Error(`Sandbox API access disabled for ${path}`);
   }
@@ -95,7 +113,7 @@ export async function fetchJson(path, options = {}) {
       credentials: fetchOptions.credentials || 'include',
     });
   } catch (error) {
-    if (error?.name === 'AbortError') {
+    if (error instanceof Error && error.name === 'AbortError') {
       if (controller.signal.reason === 'timeout') {
         throw new Error(`Request timed out after ${timeoutMs}ms`);
       }
@@ -125,10 +143,9 @@ export async function fetchJson(path, options = {}) {
     } catch {
       // text was not json keep raw message
     }
-    const requestError = new Error(message || `Request failed: ${res.status}`);
-    requestError.status = res.status;
-    throw requestError;
+    throw new ApiError(message || `Request failed: ${res.status}`, res.status);
   }
-  if (res.status === 204) return null;
+  // only endpoints with nothing to read answer 204
+  if (res.status === 204) return null as T;
   return normalizeLogicTextData(await res.json());
 }

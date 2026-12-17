@@ -16,7 +16,7 @@ import {
 import { Person, LockOutlined, Visibility, VisibilityOff, DarkMode, LightMode } from '@mui/icons-material';
 import ThemedCard from '../components/ui/ThemedCard.jsx';
 import { useThemeState, useThemeDispatch } from '../context/ThemeContext.jsx';
-import { fetchJson, setStoredUser } from '../utils/api.js';
+import { fetchJson, setStoredUser } from '../utils/api.ts';
 import { useAuthState, useAuthDispatch, login } from '../context/AuthContext';
 
 export default function Login() {

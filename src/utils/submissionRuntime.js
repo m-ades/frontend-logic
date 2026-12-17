@@ -1,4 +1,4 @@
-import { fetchJson, getActiveUserId } from './api.js'
+import { fetchJson, getActiveUserId } from './api.ts'
 import { getSubmissionScore } from './problemHelpers.js'
 import { trackSave } from './savesInFlight.js'
 

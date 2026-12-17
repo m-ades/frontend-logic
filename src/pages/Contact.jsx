@@ -27,7 +27,7 @@ import { useEffect, useState } from 'react'
 import { useTheme } from '@mui/material/styles'
 import ThemedCard from '../components/ui/ThemedCard.jsx'
 import { useAppRuntime } from '../hooks/useAppRuntime.js'
-import { fetchJson } from '../utils/api.js'
+import { fetchJson } from '../utils/api.ts'
 
 const emptyContact = {
   name: '',

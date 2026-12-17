@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { fetchJson, getActiveUserId } from '../utils/api.js'
+import { fetchJson, getActiveUserId } from '../utils/api.ts'
 import { hasStaffAccess } from '../utils/auth.js'
 import { worksheetQuery } from './useWarmWorksheets.js'
 import { useAppRuntime } from './useAppRuntime.js'

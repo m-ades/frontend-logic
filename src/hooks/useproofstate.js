@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { fetchJson, getActiveUserId } from '../utils/api.js'
+import { fetchJson, getActiveUserId } from '../utils/api.ts'
 import { trackSave } from '../utils/savesInFlight.js'
 
 export function useProofState({ userId = getActiveUserId() } = {}) {
