@@ -7,6 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "test": "node --test test/*.test.js",
+    "typecheck": "tsc",
     "budget": "node scripts/check-budget.mjs",
     "preview": "vite preview"
   },
@@ -45,9 +46,13 @@
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.2.2",
+    "@types/node": "^22.20.8",
+    "@types/react": "^18.3.33",
+    "@types/react-dom": "^18.3.7",
     "@vitejs/plugin-react": "^4.3.1",
     "jsdom": "^29.1.1",
     "tailwindcss": "^4.2.2",
+    "typescript": "^7.0.2",
     "vite": "^6.4.3"
   }
 }

@@ -108,7 +108,7 @@ Grading logic is shared with the backend through a single logic-engine package.
 
 ### Prerequisites
 
-The app needs Node 22 and npm. To sign in, you also need the [backend](https://github.com/m-ades/backend-logic) running on port 3000.
+The app needs Node 22.18 or later and npm. To sign in, you also need the [backend](https://github.com/m-ades/backend-logic) running on port 3000.
 
 ### Installation
 
@@ -147,9 +147,10 @@ To test on a phone on the same network, run `npm run dev -- --host` and open the
 | `npm run build` | Builds the production bundle into `dist` |
 | `npm run preview` | Serves the built bundle |
 | `npm test` | Runs the Node test runner suites in `test` |
+| `npm run typecheck` | Checks types in the TypeScript files |
 | `npm run budget` | Fails when the gzipped entry script exceeds its size limit. Run it after a build. |
 
-CI runs the tests, the build, and the bundle budget on every pull request and every push to `main`.
+CI runs the type check, the tests, the build, and the bundle budget on every pull request and every push to `main`.
 
 ## Repository layout
 
