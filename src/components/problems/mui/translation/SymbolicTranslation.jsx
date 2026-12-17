@@ -68,7 +68,6 @@ export default function SymbolicTranslation({ proof, savedState, onStateChange }
         ...translation,
         legend: proof.legend ?? translation.legend ?? '',
         prompt: translation.prompt || proof.description || '',
-        question_snapshot: proof.snapshot || {},
       }
   const answer = proof.answer
   const isPhone = useIsPhone()
@@ -108,16 +107,13 @@ export default function SymbolicTranslation({ proof, savedState, onStateChange }
     lastSavedRef.current = state.ans
     onStateChange?.(state)
   }, 200)
-  const rawPrompt = problem?.prompt || problem?.question_snapshot?.prompt || ''
-  const explicitSentence = problem?.sentence || problem?.question_snapshot?.sentence || ''
+  const rawPrompt = problem?.prompt || ''
+  const explicitSentence = problem?.sentence || ''
   const { prompt, sentence } = useMemo(
     () => resolveTranslationText(rawPrompt, explicitSentence),
     [explicitSentence, rawPrompt]
   )
   const symbolizationKeyRaw = problem?.symbolizationKey
-    ?? problem?.symbolization_key
-    ?? problem?.question_snapshot?.symbolizationKey
-    ?? problem?.question_snapshot?.symbolization_key
   // key lines
   const symbolizationKey = Array.isArray(symbolizationKeyRaw)
     ? symbolizationKeyRaw.filter(Boolean)
@@ -125,7 +121,7 @@ export default function SymbolicTranslation({ proof, savedState, onStateChange }
       ? symbolizationKeyRaw.split('\n').map((line) => line.trim()).filter(Boolean)
       : [])
   const legacyLegend = symbolizationKey.length === 0
-    ? (problem?.legend || problem?.question_snapshot?.legend)
+    ? problem?.legend
     : ''
 
   const isPredicate = isPredicateLogicKey(symbolizationKey, allowIndexedSymbols) || promptImpliesPredicateLogic(rawPrompt)

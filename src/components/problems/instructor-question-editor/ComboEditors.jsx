@@ -6,7 +6,7 @@ import FormulaField from '../mui/inputs/FormulaField.jsx'
 import { typeKey } from './snapshotUtils.js'
 
 export function buildComboSnapshot(proof, edited, existing, comboTypeKey, logicSystem = DEFAULT_LOGIC_SYSTEM) {
-  const snapshot = proof[comboTypeKey] || proof.snapshot || {}
+  const snapshot = proof[comboTypeKey] || {}
   const e = existing && typeof existing === 'object' ? existing : {}
   const prompt = edited.prompt ?? snapshot.prompt ?? proof.description ?? ''
   const typeVal = comboTypeKey === 'comboTranslationTruthTable' ? 'combo-translation-truth-table' : 'combo-translation-derivation'
@@ -25,7 +25,7 @@ export function buildComboSnapshot(proof, edited, existing, comboTypeKey, logicS
 }
 
 export function ComboPromptEditorForm({ proof, value, onChange, label = 'Prompt' }) {
-  const snapshot = proof?.comboTranslationTruthTable || proof?.comboTranslationDerivation || proof?.snapshot || {}
+  const snapshot = proof?.comboTranslationTruthTable || proof?.comboTranslationDerivation || {}
   const prompt = value.prompt ?? snapshot.prompt ?? proof?.description ?? ''
   return (
     <TextField label={label} multiline minRows={2} value={prompt} onChange={(e) => onChange({ ...value, prompt: e.target.value })} fullWidth variant="outlined" />
@@ -33,7 +33,7 @@ export function ComboPromptEditorForm({ proof, value, onChange, label = 'Prompt'
 }
 
 export function ComboTruthTableEditorForm({ proof, value, onChange, logicSystem = DEFAULT_LOGIC_SYSTEM }) {
-  const snapshot = proof?.comboTranslationTruthTable || proof?.snapshot || {}
+  const snapshot = proof?.comboTranslationTruthTable || {}
   const symbols = getSymbols(logicSystem)
   const prompt = value.prompt ?? snapshot.prompt ?? proof?.description ?? ''
   const answerObj = proof?.answer ?? snapshot?.answer

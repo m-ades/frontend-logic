@@ -5,7 +5,7 @@ import {
 } from './logicSystems.js'
 
 import { getCompositeSubquestions, getStandaloneAnswerKey, isMultiSelectSubquestion } from '@logic-app/logic-engine/multiple-choice-utils.js'
-import { getQuestionType, parseQuestion } from '@logic-app/logic-engine/question.js'
+import { parseQuestion } from '@logic-app/logic-engine/question.js'
 import type {
   AnswerKey,
   Argument,
@@ -17,7 +17,7 @@ import type {
   Ruleset,
   StoredQuestion,
   Subquestion,
-  SymbolizationEntry,
+  SymbolizationKey,
   TruthTable,
   TruthValue,
 } from '@logic-app/logic-engine/question.js'
@@ -79,11 +79,10 @@ interface SymbolicTranslationProof extends ProofBase {
     legend: string
     prompt: string
     sentence: string
-    // older questions keep the whole key in one string
-    symbolizationKey: SymbolizationEntry[] | string
+    symbolizationKey: SymbolizationKey
     options: QuestionOptions
   }
-  answer?: unknown
+  answer?: string
 }
 
 interface MultipleChoiceProof extends ProofBase {
@@ -181,9 +180,9 @@ export const logicSystemForQuestionType = (type: string, fallback = DEFAULT_LOGI
 
 function readChoiceTable(question: ChoiceTableQuestion): { table: ChoiceTable; answer: ChoiceTableAnswer } {
   const { choices, answer, answerIndex, answerIndices } = question
-  const storedQuestions = question.questions || question.subquestions
-  const questions = Array.isArray(storedQuestions) && storedQuestions.length > 0
-    ? storedQuestions
+  const subquestions = getCompositeSubquestions(question)
+  const questions = subquestions.length > 0
+    ? subquestions
     : (choices.length > 0
       ? [{
           prompt: question.choicePrompt,
@@ -216,7 +215,6 @@ export const mapQuestionToProof = (
 ): ProblemProof => {
   const snapshot: StoredQuestion = row?.question_snapshot || {}
   const question = parseQuestion(snapshot)
-  const type = getQuestionType(snapshot)
   const questionId = row?.id ?? row?.assignment_question_id ?? row?.assignmentQuestionId ?? null
   const proofBase: ProofBase = {
     id: `${assignment.id}-${questionId ?? index}`,
@@ -227,7 +225,7 @@ export const mapQuestionToProof = (
     attemptLimit: row?.attempt_limit ?? 3,
     legend: question.legend,
     partialCredit: question.partialCredit,
-    logicSystem: logicSystemForQuestionType(type, logicSystem),
+    logicSystem: logicSystemForQuestionType(question.type, logicSystem),
     questionSnapshot: snapshot,
     orderIndex: row?.order_index ?? row?.orderIndex ?? index,
   }
@@ -257,22 +255,22 @@ export const mapQuestionToProof = (
     case 'formula-truth-table':
     case 'equivalence-truth-table':
     case 'argument-truth-table':
+      return { ...proofBase, type: 'unsupported', storedType: question.type }
     case 'unsupported':
-      if (type !== 'truth-table') return { ...proofBase, type: 'unsupported', storedType: type }
-      // falls through since a truth table of an unknown kind still opens as a table
+      return { ...proofBase, type: 'unsupported', storedType: question.storedType }
     case 'truth-table': {
-      const truthTable = snapshot.truthTable || snapshot.truth_table || {}
-      const options = snapshot.options || snapshot.truthTable?.options || snapshot.truth_table?.options || {}
+      const { kind, options, truthTable } = question
       const hasClassification = options.question === true || options.question === 'true'
       return {
         ...proofBase,
         partialCredit: question.partialCredit || hasClassification,
-        type: 'truth-table',
+        type: question.type,
         options,
         truthTable: {
           ...truthTable,
-          kind: truthTable.kind || snapshot.truth_table?.kind || 'formula',
-          statement: truthTable.statement ?? snapshot.statement ?? snapshot.formula ?? '',
+          kind,
+          // match the grader's order in getTruthTableStatements
+          statement: truthTable.statement || truthTable.formula || question.statement || '',
           options,
         },
       }
@@ -282,13 +280,13 @@ export const mapQuestionToProof = (
         ...proofBase,
         type: question.type,
         translation: {
-          legend: snapshot.legend || '',
+          legend: question.legend,
           prompt: question.prompt,
           sentence: question.sentence,
-          symbolizationKey: snapshot.symbolizationKey || snapshot.symbolization_key || [],
+          symbolizationKey: question.symbolizationKey,
           options: question.options,
         },
-        answer: snapshot.answer,
+        answer: question.answer,
       }
     case 'multiple-choice': {
       const multipleChoice: ChoiceFields = question.multipleChoice

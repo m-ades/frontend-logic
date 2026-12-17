@@ -32,7 +32,7 @@ export function validateQuestionSnapshotFormulas(snapshot: StoredQuestion, logic
     case 'derivation':
     case 'derivation-hurley':
     case 'derivation-calgary':
-      return validateFormulaInputs(question.prems ?? question.premises, logicSystem, 'Premise')
+      return validateFormulaInputs(question.premises, logicSystem, 'Premise')
         || validateFormulaInput(question.conc ?? question.conclusion, logicSystem, 'Conclusion')
     /*
     the next four check the field the editor just wrote

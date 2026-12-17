@@ -87,10 +87,7 @@ export default function ProofArgumentExtraction({ proof, savedState, onStateChan
   const isPhone = useIsPhone()
   const argumentInputRef = useRef(null)
   const [resetVersion, setResetVersion] = useState(0)
-  const snapshot = proof?.questionSnapshot
-    ?? proof?.snapshot
-    ?? proof
-    ?? {}
+  const snapshot = proof?.questionSnapshot ?? proof ?? {}
   const premises = useMemo(
     () => (Array.isArray(snapshot?.prems) ? snapshot.prems : []),
     [snapshot?.prems]

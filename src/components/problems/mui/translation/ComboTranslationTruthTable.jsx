@@ -26,7 +26,7 @@ export default function ComboTranslationTruthTable({ proof, savedState, onStateC
   const symbols = getSymbols(logicSystem)
   const Formula = useMemo(() => getFormulaClass(notation), [notation])
   const syntax = useMemo(() => getSyntax(notation), [notation])
-  const snapshot = proof?.comboTranslationTruthTable || proof?.snapshot || {}
+  const snapshot = proof?.comboTranslationTruthTable || {}
   const promptText = snapshot?.prompt || proof?.description || ''
   const symbolizationKey = useMemo(
     () => parseSymbolizationKeyFromPrompt(promptText, allowIndexedSymbols),

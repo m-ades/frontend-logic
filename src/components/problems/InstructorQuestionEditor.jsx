@@ -202,18 +202,18 @@ const EDITORS = {
   'combo-translation-truth-table': {
     Form: ComboTruthTableEditorForm,
     build: (proof, value, existing, logicSystem) => buildComboSnapshot(proof, value, existing, 'comboTranslationTruthTable', logicSystem),
-    editValue: (proof) => comboValue(proof, proof.comboTranslationTruthTable || proof.snapshot || {}),
+    editValue: (proof) => comboValue(proof, proof.comboTranslationTruthTable || {}),
   },
   'combo-translation-derivation': {
     Form: ComboPromptEditorForm,
     build: (proof, value, existing, logicSystem) => buildComboSnapshot(proof, value, existing, 'comboTranslationDerivation', logicSystem),
-    editValue: (proof) => comboValue(proof, proof.comboTranslationDerivation || proof.snapshot || {}),
+    editValue: (proof) => comboValue(proof, proof.comboTranslationDerivation || {}),
   },
   'proof-argument-extraction': {
     Form: ProofArgumentExtractionEditorForm,
     build: buildProofArgumentExtractionSnapshot,
     editValue: (proof) => {
-      const snap = proof.questionSnapshot || proof.snapshot || {}
+      const snap = proof.questionSnapshot || {}
       return {
         prompt: snap.prompt ?? proof.description ?? '',
         premises: firstArray(proof.premises, snap.prems),

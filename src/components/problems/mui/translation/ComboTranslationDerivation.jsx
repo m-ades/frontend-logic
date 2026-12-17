@@ -132,7 +132,7 @@ export default function ComboTranslationDerivation({ proof, savedState, onStateC
     const tidied = `${premises.map((formula) => formula.display).join(' / ')} // ${conclusion.display}`
     return displayIndexedSymbolsForNotation(tidied, notation)
   }, [Formula, notation])
-  const snapshot = proof?.comboTranslationDerivation || proof?.snapshot || proof?.questionSnapshot || proof?.question_snapshot || proof || {}
+  const snapshot = proof?.comboTranslationDerivation || proof?.questionSnapshot || proof || {}
   const promptText = snapshot?.prompt || proof?.description || ''
   const symbolizationKey = useMemo(
     () => parseSymbolizationKeyFromPrompt(promptText, allowIndexedSymbols),
@@ -142,7 +142,6 @@ export default function ComboTranslationDerivation({ proof, savedState, onStateC
     proof?.answer,
     snapshot?.answer,
     proof?.questionSnapshot?.answer,
-    proof?.question_snapshot?.answer,
     snapshot
   ) ?? proof?.answer ?? snapshot?.answer
   const answerArgumentLine = useMemo(() => {

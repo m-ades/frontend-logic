@@ -11,7 +11,7 @@ import { buildRulesetPatch } from './ruleHelpers.js'
 import { DerivationRulesetFields } from './DerivationRulesetFields.jsx'
 
 export function buildProofArgumentExtractionSnapshot(proof, edited, existing, logicSystem = DEFAULT_LOGIC_SYSTEM) {
-  const snapshot = proof.questionSnapshot || proof.snapshot || {}
+  const snapshot = proof.questionSnapshot || {}
   const e = existing && typeof existing === 'object' ? existing : {}
   const lines = normalizeFormulaInputs(edited.lines ?? proof.lines ?? snapshot.lines ?? [], logicSystem)
   const justificationInput = edited.justifications
@@ -34,7 +34,7 @@ export function buildProofArgumentExtractionSnapshot(proof, edited, existing, lo
 }
 
 export function ProofArgumentExtractionEditorForm({ proof, value, onChange, logicSystem = DEFAULT_LOGIC_SYSTEM }) {
-  const snapshot = proof?.questionSnapshot || proof?.snapshot || {}
+  const snapshot = proof?.questionSnapshot || {}
   const premises = value.premises ?? proof?.premises ?? snapshot.prems ?? []
   const lines = value.lines ?? proof?.lines ?? snapshot.lines ?? []
   const justifications = value.justifications
