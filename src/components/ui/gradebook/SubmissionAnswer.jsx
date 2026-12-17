@@ -3,6 +3,7 @@ import PromptText from '../PromptText.jsx'
 import { SubquestionChoiceList, FieldsetChoiceGroup } from '../../problems/mui/choice/ChoiceGroup.jsx'
 import getFormulaClass from '@logic-app/logic-engine/symbolic/formula.js'
 import { multiTables } from '@logic-app/logic-engine/symbolic/libsemantics.js'
+import { getQuestionType } from '@logic-app/logic-engine/question.js'
 import { getNotation } from '../../../lib/logicSystems.js'
 
 /*
@@ -12,7 +13,7 @@ structured answers retain their fields when no specialized display applies
 missing answer data displays an empty state and never falls back to a solution
 */
 export default function SubmissionAnswer({ snapshot = {}, data, logicSystem }) {
-  const type = snapshot.type || snapshot.problemType || snapshot.logic_problem_type
+  const type = getQuestionType(snapshot)
   const prompt = snapshot.prompt || snapshot.description || snapshot.text
   const statement = snapshot.statement || snapshot.formula || snapshot.sentence
   const premises = snapshot.prems || snapshot.premises || snapshot.argument?.prems || snapshot.argument?.premises

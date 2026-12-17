@@ -31,6 +31,8 @@ const panelContentSx = {
   WebkitOverflowScrolling: 'touch',
 }
 
+const sectionOf = (proof) => problemSectionLabel(proof.storedType ?? proof.type)
+
 function a11yProps(index) {
   return {
     id: `vertical-tab-${index}`,
@@ -193,9 +195,9 @@ export default function ProblemTabs({
           {proofs.map((proof, idx) => {
             const pointsPerQuestion = proofs.length > 0 ? 100 / proofs.length : 0
             const maxLabel = formatNumber(pointsPerQuestion)
-            const sectionLabel = problemSectionLabel(proof.type)
+            const sectionLabel = sectionOf(proof)
             const startsSection = groupQuestionsByType
-              && (idx === 0 || problemSectionLabel(proofs[idx - 1]?.type) !== sectionLabel)
+              && (idx === 0 || sectionOf(proofs[idx - 1]) !== sectionLabel)
             const isCorrect = completedProofs.has(proof.id)
             const isLockedOut = !isCorrect
               && Number.isFinite(proof.attemptLimit)

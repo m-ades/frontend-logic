@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mapQuestionToProof } from '../src/lib/mapQuestionToProof.js'
+import { mapQuestionToProof } from '../src/lib/mapQuestionToProof.ts'
 
 test('preserves multi select mode when the student snapshot has no answer key', () => {
   const proof = mapQuestionToProof({

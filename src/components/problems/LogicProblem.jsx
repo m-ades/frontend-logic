@@ -33,6 +33,6 @@ export default function LogicProblem({ proof, savedState, onStateChange }) {
     return <ProofEditor key={argumentKey} proof={proof} savedState={savedState} onStateChange={onStateChange} />
   }
   const Component = COMPONENTS[proof.type]
-  if (!Component) return <div>Unknown problem type: {proof.type}</div>
+  if (!Component) return <div>Unknown problem type: {proof.storedType}</div>
   return <Component proof={proof} savedState={savedState} onStateChange={onStateChange} />
 }

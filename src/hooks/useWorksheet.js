@@ -8,7 +8,7 @@ import { useActiveLogicSystem } from './useActiveLogicSystem.js'
 import { useProofState } from './useproofstate.js'
 import { ASSIGNMENT_SUBMISSION_EVENT } from '../utils/submissionRuntime.js'
 import { DEFAULT_LOGIC_SYSTEM, normalizeLogicSystem } from '../lib/logicSystems.js'
-import { mapQuestionToProof, logicSystemForQuestionType } from '../lib/mapQuestionToProof.js'
+import { mapQuestionToProof, logicSystemForQuestionType } from '../lib/mapQuestionToProof.ts'
 import { savedStateFromSubmission } from '../lib/savedState.js'
 
 const GRADE_QUERY_KEYS = ['user-grades', 'analytics-student', 'gradebook-summary']

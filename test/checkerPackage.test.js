@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { localCheck } from '../src/lib/logic-engine/common.js';
 import { computeTruthTableAnswer } from '@logic-app/logic-engine/truthTableAnswer.js';
-import { mapQuestionToProof } from '../src/lib/mapQuestionToProof.js';
+import { mapQuestionToProof } from '../src/lib/mapQuestionToProof.ts';
 
 test('local standalone choices accept correct selections with empty composite fields', async () => {
   for (const [answer, correct, incorrect] of [
