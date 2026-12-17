@@ -21,7 +21,7 @@ import {
   parseAssumptionScopes,
 } from '@logic-app/logic-engine/proofArgumentExtractionScopes.js'
 import { findEmptyProofLine } from '@logic-app/logic-engine/proofArgumentExtractionJustifications.js'
-import { isKnownProblemType, problemTypeLabel } from '../../lib/problemTypes.js'
+import { isKnownProblemType, problemTypeLabel } from '../../lib/problemTypes.ts'
 import { getSingleSelectAnswerIndex } from '@logic-app/logic-engine/multiple-choice-utils.js'
 import { findQuestionWithoutAnswer } from './instructor-question-editor/choiceAnswers.js'
 import { deepMerge } from './instructor-question-editor/snapshotUtils.js'
