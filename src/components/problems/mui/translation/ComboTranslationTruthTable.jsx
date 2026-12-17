@@ -8,7 +8,7 @@ import { SLASH_SEPARATOR_BUTTONS } from '../../../ui/logic-engine/symbolButtons.
 import TruthTableEditor from '../../truth-table/TruthTableEditor.jsx'
 import { buildTruthTableSubmissionData } from '../../truth-table/truthTableUi.js'
 import getFormulaClass from '@logic-app/logic-engine/symbolic/formula.js'
-import { useProblemChecker } from '../../../../hooks/useProblemChecker.js'
+import { useProblemChecker } from '../../../../hooks/useProblemChecker.ts'
 import { getNotation, getSymbols } from '../../../../lib/logicSystems.js'
 import {
   displayIndexedSymbolsForNotation,

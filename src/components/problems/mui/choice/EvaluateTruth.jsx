@@ -1,7 +1,7 @@
 import { useState, useEffect, useId } from 'react'
 import { FormControl, FormControlLabel, Radio, RadioGroup } from '@mui/material'
 import ProblemFrame, { choiceLabelSx, choiceLabelWithGapSx } from '../frame/ProblemFrame.jsx'
-import { useProblemChecker } from '../../../../hooks/useProblemChecker.js'
+import { useProblemChecker } from '../../../../hooks/useProblemChecker.ts'
 
 const TruthChoices = ({ value, onChange, name, disabled }) => (
   <FormControl component="fieldset" sx={{ width: '100%' }}>

@@ -22,7 +22,7 @@ import type {
   TruthValue,
 } from '@logic-app/logic-engine/question.js'
 
-type Id = number | string
+export type Id = number | string
 
 interface QuestionRow {
   id?: Id

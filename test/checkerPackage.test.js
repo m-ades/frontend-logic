@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { localCheck } from '../src/lib/logic-engine/common.js';
+import { localCheck } from '../src/lib/logic-engine/common.ts';
 import { computeTruthTableAnswer } from '@logic-app/logic-engine/truthTableAnswer.js';
 import { mapQuestionToProof } from '../src/lib/mapQuestionToProof.ts';
 
@@ -21,8 +21,6 @@ test('local standalone choices accept correct selections with empty composite fi
         myproblemtype: 'multiple-choice',
         myanswer: proof.answer,
         getAnswer: () => selection,
-        getIndicatorStatus: () => ({ savestatus: 'unsaved' }),
-        setIndicator: () => {},
       });
       assert.equal(result.successstatus, status);
       assert.equal(result.score, status === 'correct' ? 100 : 0);
@@ -39,8 +37,6 @@ test('local choices still earn one hundred or zero inside a single subquestion',
         myproblemtype: 'multiple-choice',
         options: { partialCredit },
         getAnswer: () => ({ answers: [selection] }),
-        getIndicatorStatus: () => ({ savestatus: 'unsaved' }),
-        setIndicator: () => {},
       });
       assert.equal(result.score, score);
       assert.equal(result.successstatus, score === 100 ? 'correct' : 'incorrect');
@@ -68,8 +64,6 @@ test('local composite choices keep legacy subquestions and partial credit', asyn
         myanswer: proof.answer,
         options: { partialCredit: proof.partialCredit },
         getAnswer: () => ({ answers }),
-        getIndicatorStatus: () => ({ savestatus: 'unsaved' }),
-        setIndicator: () => {},
       });
       assert.equal(result.successstatus, status);
       assert.equal(result.score, score);
@@ -84,8 +78,6 @@ test('local combo feedback retains partial status and returns its percentage', a
     myanswer: { premises: ['A'], conclusion: 'B' },
     options: { partialCredit: true, notation: 'hurley' },
     getAnswer: () => ({ argumentLine: 'A // B' }),
-    getIndicatorStatus: () => ({ savestatus: 'unsaved' }),
-    setIndicator: () => {},
   });
   assert.equal(result.successstatus, 'partial');
   assert.equal(Object.hasOwn(result, 'points'), false);
@@ -112,8 +104,6 @@ for (const partialCredit of [true, false]) {
         myanswer: { premises: ['A'], conclusion: 'B' },
         options: { partialCredit, notation: 'hurley' },
         getAnswer: () => submission,
-        getIndicatorStatus: () => ({ savestatus: 'unsaved' }),
-        setIndicator: () => {},
       });
       assert.equal(Object.hasOwn(result, 'points'), false);
       assert.equal(result.score,

@@ -33,7 +33,7 @@ import {
 import PromptText from '../../ui/PromptText.jsx'
 import { tablesEqual } from '../../../utils/tablePerf.js'
 import { useDraftSave } from '../../../hooks/useDraftSave.js'
-import { useProblemChecker } from '../../../hooks/useProblemChecker.js'
+import { useProblemChecker } from '../../../hooks/useProblemChecker.ts'
 import { getNotation } from '../../../lib/logicSystems.js'
 import { displayIndexedSymbolsForNotation } from '../../../lib/indexedSymbols.js'
 import { logicStatementsToTex } from '../../../lib/logicTex.js'

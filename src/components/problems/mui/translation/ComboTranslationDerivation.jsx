@@ -7,7 +7,7 @@ import { SLASH_SEPARATOR_BUTTONS } from '../../../ui/logic-engine/symbolButtons.
 import ProofEditor from '../../ProofEditor.jsx'
 import getFormulaClass from '@logic-app/logic-engine/symbolic/formula.js'
 import { parseArgumentLine } from '@logic-app/logic-engine/argumentLine.js'
-import { useProblemChecker } from '../../../../hooks/useProblemChecker.js'
+import { useProblemChecker } from '../../../../hooks/useProblemChecker.ts'
 import { getNotation, getSymbols } from '../../../../lib/logicSystems.js'
 import {
   displayIndexedSymbolsForNotation,
