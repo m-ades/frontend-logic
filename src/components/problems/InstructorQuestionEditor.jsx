@@ -75,8 +75,8 @@ const derivationEditor = {
   build: buildDerivationSnapshot,
   editValue: (proof) => ({
     prompt: proof.description ?? '',
-    premises: firstArray(proof.premises, proof.prems),
-    conclusion: proof.conclusion ?? proof.conc ?? '',
+    premises: firstArray(proof.premises),
+    conclusion: proof.conclusion ?? '',
     ruleset: { ...(proof.ruleset && typeof proof.ruleset === 'object' ? proof.ruleset : {}) },
   }),
   check: derivationError,
@@ -119,7 +119,7 @@ const EDITORS = {
       return {
         prompt: proof.description ?? tr.prompt ?? '',
         sentence: tr.sentence ?? '',
-        symbolizationKey: firstArray(tr.symbolizationKey),
+        symbolizationKey: firstArray(proof.symbolizationKey),
         answer: tr.answer ?? proof.answer ?? '',
       }
     },
@@ -218,8 +218,8 @@ const EDITORS = {
         prompt: snap.prompt ?? proof.description ?? '',
         premises: firstArray(proof.premises, snap.prems),
         lines: firstArray(proof.lines, snap.lines),
-        justifications: firstArray(proof.justifications, snap.justifications),
-        assumptionScopes: firstArray(proof.assumptionScopes ?? snap.assumptionScopes).map((scope) => ({ ...scope })),
+        justifications: firstArray(snap.justifications),
+        assumptionScopes: firstArray(snap.assumptionScopes).map((scope) => ({ ...scope })),
       }
     },
     check: (snapshot, value, built, logicSystem) => {

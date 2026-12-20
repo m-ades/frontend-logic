@@ -17,8 +17,9 @@ import type {
   Ruleset,
   StoredQuestion,
   Subquestion,
-  SymbolizationKey,
+  SymbolizationEntry,
   TruthTable,
+  TruthTableKind,
   TruthValue,
 } from '@logic-app/logic-engine/question.js'
 
@@ -44,6 +45,7 @@ interface ProofBase {
   // the worksheet adds this once it has loaded the submissions
   attemptCount?: number
   legend: string
+  symbolizationKey: SymbolizationEntry[]
   partialCredit: boolean
   logicSystem: string
   questionSnapshot: StoredQuestion
@@ -70,7 +72,7 @@ interface ProofArgumentExtractionProof extends ProofBase {
 interface TruthTableProof extends ProofBase {
   type: 'truth-table'
   options: QuestionOptions
-  truthTable: TruthTable & { kind: string; statement: string; options: QuestionOptions }
+  truthTable: TruthTable & { kind: TruthTableKind; statement: string; options: QuestionOptions }
 }
 
 interface SymbolicTranslationProof extends ProofBase {
@@ -79,7 +81,6 @@ interface SymbolicTranslationProof extends ProofBase {
     legend: string
     prompt: string
     sentence: string
-    symbolizationKey: SymbolizationKey
     options: QuestionOptions
   }
   answer?: string
@@ -154,7 +155,6 @@ interface UnsupportedProof extends ProofBase {
   storedType: string
 }
 
-// what the problem components receive
 export type ProblemProof =
   | DerivationProof
   | ProofArgumentExtractionProof
@@ -224,6 +224,7 @@ export const mapQuestionToProof = (
     solution: question.solution,
     attemptLimit: row?.attempt_limit ?? 3,
     legend: question.legend,
+    symbolizationKey: question.symbolizationKey,
     partialCredit: question.partialCredit,
     logicSystem: logicSystemForQuestionType(question.type, logicSystem),
     questionSnapshot: snapshot,
@@ -260,10 +261,8 @@ export const mapQuestionToProof = (
       return { ...proofBase, type: 'unsupported', storedType: question.storedType }
     case 'truth-table': {
       const { kind, options, truthTable } = question
-      const hasClassification = options.question === true || options.question === 'true'
       return {
         ...proofBase,
-        partialCredit: question.partialCredit || hasClassification,
         type: question.type,
         options,
         truthTable: {
@@ -283,7 +282,6 @@ export const mapQuestionToProof = (
           legend: question.legend,
           prompt: question.prompt,
           sentence: question.sentence,
-          symbolizationKey: question.symbolizationKey,
           options: question.options,
         },
         answer: question.answer,
@@ -333,7 +331,7 @@ export const mapQuestionToProof = (
           statement: question.statement || question.prompt,
           interpretation: question.interpretation,
           row: Array.isArray(question.row) ? question.row : undefined,
-          prompt: question.prompt || snapshot.description || '',
+          prompt: question.description,
         },
       }
     case 'partial-truth-table':

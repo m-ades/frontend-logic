@@ -132,7 +132,6 @@ export default function SingleRowTruthTable({ proof, savedState, onStateChange }
   const checker = useProblemChecker({
     answer: expectedAnswer,
     question: problem,
-    options: { partialCredit: Boolean(proof.partialCredit ?? problem?.partialCredit) },
     getAnswer: () => buildDraftState(rowInputs, compoundInput),
     reset: () => {
       setRowInputs(resetRow)

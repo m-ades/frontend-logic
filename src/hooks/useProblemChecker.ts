@@ -6,7 +6,7 @@ import type { ProblemProof } from '../lib/mapQuestionToProof.ts'
 import { useProblem } from '../components/problems/ProblemContext.jsx'
 import { getNotation } from '../lib/logicSystems.js'
 import { ApiError } from '../utils/api.ts'
-import { announceAssignmentSubmission, buildPersistedSubmissionState, shouldUseApiValidation, submitApiValidation } from '../utils/submissionRuntime.ts'
+import { announceAssignmentSubmission, buildPersistedSubmissionState, isSandboxRuntime, submitApiValidation } from '../utils/submissionRuntime.ts'
 import type { AnswerStatus } from '../utils/submissionRuntime.ts'
 
 type CheckStatus = AnswerStatus | 'unanswered' | 'malfunction'
@@ -103,6 +103,7 @@ export function useProblemChecker({
       myproblemtype: problem.type,
       myquestion: question,
       options: engineOptions,
+      partialcredit: Boolean(problem.partialCredit),
       getAnswer: () => submission,
     })
   }
@@ -112,7 +113,7 @@ export function useProblemChecker({
     setIsChecking(true)
     try {
       const { questionId } = problem
-      const submitted = shouldUseApiValidation(questionId)
+      const submitted = questionId && !isSandboxRuntime()
         ? await submitApiValidation({ assignmentQuestionId: questionId, submissionData: submission })
         : null
       const result = submitted ?? await grade(submission)

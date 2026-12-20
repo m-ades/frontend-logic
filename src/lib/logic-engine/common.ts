@@ -4,7 +4,6 @@
 
 import { checkers as localcheckers } from '@logic-app/logic-engine/checkers.js';
 import { hasNonEmptyAnswerIndices } from '@logic-app/logic-engine/multiple-choice-utils.js';
-import { resolvePartialCredit } from '@logic-app/logic-engine/question.js';
 import type { Checker, CheckerOptions, Checkers } from '@logic-app/logic-engine/checkerTypes.js';
 import type { AnswerKey, StoredQuestion } from '@logic-app/logic-engine/question.js';
 
@@ -13,6 +12,7 @@ interface LocalProblem {
     myanswer?: unknown;
     myquestion?: StoredQuestion;
     options?: CheckerOptions;
+    partialcredit: boolean;
     getAnswer: () => unknown;
 }
 
@@ -40,14 +40,10 @@ export async function localCheck(prob: LocalProblem) {
         return false;
     }
     const checkerOptions = prob.options ?? {};
-    const partialcredit = resolvePartialCredit({
-        ...question,
-        options: { ...question.options, ...checkerOptions },
-    });
     // a type name read at runtime can't tell the compiler which answer and question go with it
-    const check = localcheckers[problemtype as keyof Checkers] as Checker<unknown, unknown, unknown, unknown> | undefined;
+    const check = localcheckers[problemtype as keyof Checkers] as Checker<unknown, unknown, unknown> | undefined;
     if (!check) {
         return false;
     }
-    return check(question, rightans, givenans, partialcredit, true, checkerOptions);
+    return check(question, rightans, givenans, prob.partialcredit, true, checkerOptions);
 }

@@ -14,7 +14,7 @@ const MENU: Record<ProblemType, MenuEntry> = {
   'single-row-truth-table': { label: 'Single-row truth table', section: 'Single-row truth tables', blank: { singleRowTruthTable: { statement: '', interpretation: {}, prompt: '' } } },
   'indirect-truth-table': { label: 'Indirect truth table', section: 'Indirect truth tables', blank: { indirectTruthTable: { prompt: '', argument: { premises: [], conclusion: '' }, questions: [{ prompt: '', choices: [''], answerIndex: 0 }] } } },
   'nonclassical-truth-table': { label: 'Nonclassical truth table', section: 'Nonclassical truth tables', blank: { nonclassicalTruthTable: { prompt: '', argument: { premises: [], conclusion: '' }, questions: [{ prompt: '', choices: [''], answerIndex: 0 }], truthValueToggle: ['T', 'F', 'N'] } } },
-  'symbolic-translation': { label: 'Symbolic translation', section: 'Translation', blank: { translation: { prompt: '', symbolizationKey: [] }, answer: '' } },
+  'symbolic-translation': { label: 'Symbolic translation', section: 'Translation', blank: { translation: { prompt: '' }, symbolizationKey: [], answer: '' } },
   'multiple-choice': { label: 'Multiple choice', section: 'Multiple choice', blank: { multipleChoice: { prompt: '', choices: ['', ''] }, answer: 0 } },
   'evaluate-truth': { label: 'Evaluate truth', section: 'Evaluate truth', blank: { evaluateTruth: '', answer: false } },
   'combo-translation-truth-table': { label: 'Translation and truth table', section: 'Translation and truth tables', blank: { comboTranslationTruthTable: { prompt: '' }, answer: '' } },

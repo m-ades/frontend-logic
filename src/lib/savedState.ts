@@ -1,3 +1,4 @@
+import { toBool } from '@logic-app/logic-engine/checkers/truth-tables.js'
 import type { ProblemProof } from './mapQuestionToProof.ts'
 
 interface Classification {
@@ -55,8 +56,8 @@ interface SavedState extends Partial<TruthTableState>, RowState, SandboxState {
 }
 
 const toSymbol = (value: unknown): TruthSymbol => {
-  if (value === true || value === 'T' || value === 't' || value === 1 || value === '1') return 'T'
-  if (value === false || value === 'F' || value === 'f' || value === 0 || value === '0') return 'F'
+  const bool = toBool(value)
+  if (bool !== undefined) return bool ? 'T' : 'F'
   if (value === 'U' || value === 'u' || value === '?') return 'U'
   return ''
 }
@@ -91,7 +92,6 @@ export function savedStateFromSubmission(proof: ProblemProof, submission: unknow
     case 'truth-table': {
       const { kind } = proof.truthTable
       if (kind === 'formula') return data.right ? buildTruthTableState([], data.right, data) : undefined
-      if (kind !== 'equivalence' && kind !== 'argument') return undefined
       return data.lefts?.length && data.right ? buildTruthTableState(data.lefts, data.right, data) : undefined
     }
     case 'single-row-truth-table':
@@ -129,5 +129,7 @@ export function savedStateFromSubmission(proof: ProblemProof, submission: unknow
     case 'evaluate-truth':
     case 'unsupported':
       return { ans: submission }
+    default:
+      return proof satisfies never
   }
 }

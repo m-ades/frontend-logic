@@ -70,7 +70,6 @@ export default function MultipleChoice({ proof, savedState, onStateChange }) {
   const checker = useProblemChecker({
     answer,
     question: problem,
-    options: { partialCredit: Boolean(proof.partialCredit ?? problem?.partialCredit) },
     getAnswer: () => (
       isComposite
         ? { answers: selectedValue }

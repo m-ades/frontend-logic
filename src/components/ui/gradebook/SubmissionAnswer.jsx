@@ -3,7 +3,9 @@ import PromptText from '../PromptText.jsx'
 import { SubquestionChoiceList, FieldsetChoiceGroup } from '../../problems/mui/choice/ChoiceGroup.jsx'
 import getFormulaClass from '@logic-app/logic-engine/symbolic/formula.js'
 import { multiTables } from '@logic-app/logic-engine/symbolic/libsemantics.js'
-import { getQuestionType } from '@logic-app/logic-engine/question.js'
+import { getCompositeSubquestions } from '@logic-app/logic-engine/multiple-choice-utils.js'
+import { parseQuestion } from '@logic-app/logic-engine/question.js'
+import { getTruthTableStatements } from '@logic-app/logic-engine/truthTableAnswer.js'
 import { getNotation } from '../../../lib/logicSystems.js'
 
 /*
@@ -12,31 +14,30 @@ choice indices resolve against the snapshot and false and zero remain visible
 structured answers retain their fields when no specialized display applies
 missing answer data displays an empty state and never falls back to a solution
 */
-export default function SubmissionAnswer({ snapshot = {}, data, logicSystem }) {
-  const type = getQuestionType(snapshot)
-  const prompt = snapshot.prompt || snapshot.description || snapshot.text
-  const statement = snapshot.statement || snapshot.formula || snapshot.sentence
-  const premises = snapshot.prems || snapshot.premises || snapshot.argument?.prems || snapshot.argument?.premises
-  const conclusion = snapshot.conc || snapshot.conclusion || snapshot.argument?.conc || snapshot.argument?.conclusion
-  const choiceProblem = snapshot.multipleChoice || snapshot
-  const questions = choiceProblem.subquestions || choiceProblem.questions || snapshot.subquestions || snapshot.questions
-  const choices = choiceProblem.choices
+export default function SubmissionAnswer({ snapshot, data, logicSystem }) {
+  const question = parseQuestion(snapshot)
+  const { type, legend, argument } = question
+  const prompt = question.prompt || question.description
+  const statement = question.statement || question.sentence
+  const premises = question.premises || question.prems || argument?.prems || argument?.premises
+  const conclusion = question.conclusion || argument?.conc || argument?.conclusion
+  const nestedQuestions = getCompositeSubquestions(question.multipleChoice)
+  const questions = nestedQuestions.length ? nestedQuestions : getCompositeSubquestions(question)
+  const { choices } = question.multipleChoice || question
   const hasChoices = ['multiple-choice', 'indirect-truth-table', 'nonclassical-truth-table'].includes(type)
-  const table = snapshot.truthTable || snapshot.truth_table || {}
-  const statements = table.statements || table.formulas || table.lefts?.concat(table.right) ||
-    (table.left ? [table.left, table.right] : [table.statement || table.formula || statement])
+  const statements = getTruthTableStatements(question)
 
   return (
     <Stack spacing={2}>
       <PromptText content={prompt} />
-      <PromptText content={snapshot.legend || snapshot.legend_text || snapshot.legendText} />
+      <PromptText content={legend} />
       {statement && statement !== prompt && <PromptText content={statement} />}
       {Array.isArray(premises) && premises.map((premise, index) => <PromptText key={index} content={`${index + 1}. ${premise}`} />)}
       {conclusion && <PromptText content={`∴ ${conclusion}`} />}
       <Typography variant="subtitle2">Submitted answer</Typography>
       {data == null ? (
         <Typography color="text.secondary">No answer submitted.</Typography>
-      ) : hasChoices && questions?.length ? (
+      ) : hasChoices && questions.length ? (
         <>
           <SubquestionChoiceList questions={questions} selectedValues={data.answers || data.ans || data} namePrefix="submitted-choice" disabled />
           {data.sandboxRows && <AnswerValue value={data.sandboxRows} />}

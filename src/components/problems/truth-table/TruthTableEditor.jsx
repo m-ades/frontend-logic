@@ -378,6 +378,7 @@ export default function TruthTableEditor({
       submissionData,
       question: { truthTable: { kind, statements } },
       options: { ...proof?.options, ...truthTable?.options, notation, question: classificationEnabled },
+      partialCredit: proof.partialCredit,
     }),
     reset: resetAnswer,
     onStateChange: draft.now,

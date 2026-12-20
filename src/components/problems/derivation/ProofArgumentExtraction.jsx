@@ -87,7 +87,7 @@ export default function ProofArgumentExtraction({ proof, savedState, onStateChan
   const isPhone = useIsPhone()
   const argumentInputRef = useRef(null)
   const [resetVersion, setResetVersion] = useState(0)
-  const snapshot = proof?.questionSnapshot ?? proof ?? {}
+  const snapshot = proof.questionSnapshot
   const premises = useMemo(
     () => (Array.isArray(snapshot?.prems) ? snapshot.prems : []),
     [snapshot?.prems]
@@ -148,7 +148,7 @@ export default function ProofArgumentExtraction({ proof, savedState, onStateChan
   const checker = useProblemChecker({
     answer: null,
     question: snapshot,
-    options: { ...(proof?.options || snapshot?.options || {}), logicSystem, notation },
+    options: { ...proof.options, logicSystem, notation },
     getAnswer: () => ({
       argumentLine,
       proof: unwrapProof(derivationState),

@@ -38,13 +38,6 @@ function getAnswerFormulas(source) {
   return Array.isArray(translations) ? translations.filter(Boolean) : []
 }
 
-function firstWithFormulas(...candidates) {
-  for (const candidate of candidates) {
-    if (getAnswerFormulas(candidate).length > 0) return candidate
-  }
-  return null
-}
-
 function getAnswerArgumentLine(source) {
   const expected = getExpectedArgument(source)
   return expected ? formatArgumentLine(expected) : ''
@@ -113,7 +106,7 @@ function hasStartedDerivation(derivationState) {
 }
 
 export default function ComboTranslationDerivation({ proof, savedState, onStateChange }) {
-  const { logicSystem } = proof
+  const { answer, logicSystem } = proof
   const isPhone = useIsPhone()
   const notation = getNotation(logicSystem)
   const symbols = getSymbols(logicSystem)
@@ -132,18 +125,12 @@ export default function ComboTranslationDerivation({ proof, savedState, onStateC
     const tidied = `${premises.map((formula) => formula.display).join(' / ')} // ${conclusion.display}`
     return displayIndexedSymbolsForNotation(tidied, notation)
   }, [Formula, notation])
-  const snapshot = proof?.comboTranslationDerivation || proof?.questionSnapshot || proof || {}
-  const promptText = snapshot?.prompt || proof?.description || ''
+  const snapshot = proof.comboTranslationDerivation
+  const promptText = snapshot.prompt || ''
   const symbolizationKey = useMemo(
     () => parseSymbolizationKeyFromPrompt(promptText, allowIndexedSymbols),
     [allowIndexedSymbols, promptText]
   )
-  const answer = firstWithFormulas(
-    proof?.answer,
-    snapshot?.answer,
-    proof?.questionSnapshot?.answer,
-    snapshot
-  ) ?? proof?.answer ?? snapshot?.answer
   const answerArgumentLine = useMemo(() => {
     const line = getAnswerArgumentLine(answer)
     return line ? tidyArgumentLine(line) : ''
@@ -207,7 +194,7 @@ export default function ComboTranslationDerivation({ proof, savedState, onStateC
   const checker = useProblemChecker({
     answer,
     question: snapshot,
-    options: proof?.options ?? snapshot?.options,
+    options: proof.options,
     getAnswer: () => ({
       argumentLine,
       proof: normalizeProof(derivationState),

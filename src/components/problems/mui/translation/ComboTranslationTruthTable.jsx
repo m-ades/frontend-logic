@@ -26,8 +26,8 @@ export default function ComboTranslationTruthTable({ proof, savedState, onStateC
   const symbols = getSymbols(logicSystem)
   const Formula = useMemo(() => getFormulaClass(notation), [notation])
   const syntax = useMemo(() => getSyntax(notation), [notation])
-  const snapshot = proof?.comboTranslationTruthTable || {}
-  const promptText = snapshot?.prompt || proof?.description || ''
+  const snapshot = proof.comboTranslationTruthTable
+  const promptText = snapshot.prompt || ''
   const symbolizationKey = useMemo(
     () => parseSymbolizationKeyFromPrompt(promptText, allowIndexedSymbols),
     [allowIndexedSymbols, promptText]
@@ -76,8 +76,8 @@ export default function ComboTranslationTruthTable({ proof, savedState, onStateC
   }, [parseStatus.ok, parseStatus.parsed, proof])
 
   const expectedAnswer = useMemo(
-    () => getExpectedArgument(proof?.answer ?? snapshot?.answer),
-    [proof?.answer, snapshot?.answer]
+    () => getExpectedArgument(proof.answer),
+    [proof.answer]
   )
   const answerProof = useMemo(() => {
     if (!expectedAnswer) return null
@@ -94,9 +94,9 @@ export default function ComboTranslationTruthTable({ proof, savedState, onStateC
   }, [expectedAnswer, proof])
 
   const checker = useProblemChecker({
-    answer: proof?.answer ?? snapshot?.answer,
+    answer: proof.answer,
     question: snapshot,
-    options: proof?.options ?? snapshot?.options,
+    options: proof.options,
     getAnswer: () => {
       const payload = {
         argumentLine,

@@ -14,10 +14,7 @@ export function buildProofArgumentExtractionSnapshot(proof, edited, existing, lo
   const snapshot = proof.questionSnapshot || {}
   const e = existing && typeof existing === 'object' ? existing : {}
   const lines = normalizeFormulaInputs(edited.lines ?? proof.lines ?? snapshot.lines ?? [], logicSystem)
-  const justificationInput = edited.justifications
-    ?? proof.justifications
-    ?? snapshot.justifications
-    ?? []
+  const justificationInput = edited.justifications ?? snapshot.justifications ?? []
   const justifications = Array.isArray(justificationInput) ? justificationInput : []
   return {
     [typeKey(e)]: 'proof-argument-extraction',
@@ -25,10 +22,7 @@ export function buildProofArgumentExtractionSnapshot(proof, edited, existing, lo
     prems: normalizeFormulaInputs(edited.premises ?? proof.premises ?? snapshot.prems ?? [], logicSystem),
     lines,
     justifications: lines.map((_, index) => String(justifications[index] ?? '').trim()),
-    assumptionScopes: edited.assumptionScopes
-      ?? proof.assumptionScopes
-      ?? snapshot.assumptionScopes
-      ?? [],
+    assumptionScopes: edited.assumptionScopes ?? snapshot.assumptionScopes ?? [],
     ruleset: buildRulesetPatch(edited.ruleset ?? proof.ruleset ?? snapshot.ruleset ?? e.ruleset, logicSystem),
   }
 }
@@ -37,14 +31,8 @@ export function ProofArgumentExtractionEditorForm({ proof, value, onChange, logi
   const snapshot = proof?.questionSnapshot || {}
   const premises = value.premises ?? proof?.premises ?? snapshot.prems ?? []
   const lines = value.lines ?? proof?.lines ?? snapshot.lines ?? []
-  const justifications = value.justifications
-    ?? proof?.justifications
-    ?? snapshot.justifications
-    ?? []
-  const assumptionScopes = value.assumptionScopes
-    ?? proof?.assumptionScopes
-    ?? snapshot.assumptionScopes
-    ?? []
+  const justifications = value.justifications ?? snapshot.justifications ?? []
+  const assumptionScopes = value.assumptionScopes ?? snapshot.assumptionScopes ?? []
   const update = (updates) => onChange({ ...value, ...updates })
   const updateLines = (nextLines, nextJustifications, removedIndex) => {
     const displayedJustifications = nextJustifications.map(normalizeJustificationForDisplay)

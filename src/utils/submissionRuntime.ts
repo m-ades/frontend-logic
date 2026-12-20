@@ -1,7 +1,6 @@
 import type { CheckerResult, SuccessStatus } from '@logic-app/logic-engine/checkerTypes.js'
 import type { Id } from '../lib/mapQuestionToProof.ts'
 import { fetchJson, getActiveUserId } from './api.ts'
-import { getSubmissionScore } from './problemHelpers.js'
 import { trackSave } from './savesInFlight.js'
 
 export const ASSIGNMENT_SUBMISSION_EVENT = 'assignment-submission'
@@ -9,7 +8,6 @@ export const ASSIGNMENT_SUBMISSION_EVENT = 'assignment-submission'
 export type AnswerStatus = Exclude<SuccessStatus, 'indeterminate'>
 
 interface ValidateResponse {
-  score: number
   submission: { attempt: number }
   validation: CheckerResult
   attempt_limit: number
@@ -29,12 +27,8 @@ export function announceAssignmentSubmission(detail: SubmissionDetail) {
   window.dispatchEvent(new CustomEvent(ASSIGNMENT_SUBMISSION_EVENT, { detail }))
 }
 
-const isSandboxRuntime = () => (
+export const isSandboxRuntime = () => (
   typeof window !== 'undefined' && window.location.pathname.startsWith('/sandbox')
-)
-
-export const shouldUseApiValidation = (assignmentQuestionId?: Id | null): assignmentQuestionId is Id => (
-  Boolean(assignmentQuestionId) && !isSandboxRuntime()
 )
 
 const persistableAnswerState = (value: unknown): object => {
@@ -81,7 +75,6 @@ export async function submitApiValidation({ assignmentQuestionId, submissionData
   return {
     ...response.validation,
     assignmentQuestionId,
-    score: getSubmissionScore(response) ?? (response.validation.successstatus === 'correct' ? 100 : 0),
     attempt: response.submission.attempt,
     attemptLimit: response.attempt_limit,
   }

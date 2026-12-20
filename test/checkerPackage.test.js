@@ -20,6 +20,7 @@ test('local standalone choices accept correct selections with empty composite fi
         myquestion: proof.multipleChoice,
         myproblemtype: 'multiple-choice',
         myanswer: proof.answer,
+        partialcredit: false,
         getAnswer: () => selection,
       });
       assert.equal(result.successstatus, status);
@@ -35,7 +36,7 @@ test('local choices still earn one hundred or zero inside a single subquestion',
       const result = await localCheck({
         myquestion: { subquestions: [{ answerIndex: 1 }] },
         myproblemtype: 'multiple-choice',
-        options: { partialCredit },
+        partialcredit: partialCredit,
         getAnswer: () => ({ answers: [selection] }),
       });
       assert.equal(result.score, score);
@@ -62,7 +63,7 @@ test('local composite choices keep legacy subquestions and partial credit', asyn
         myquestion: proof.multipleChoice,
         myproblemtype: 'multiple-choice',
         myanswer: proof.answer,
-        options: { partialCredit: proof.partialCredit },
+        partialcredit: proof.partialCredit,
         getAnswer: () => ({ answers }),
       });
       assert.equal(result.successstatus, status);
@@ -76,7 +77,8 @@ test('local combo feedback retains partial status and returns its percentage', a
     myproblemtype: 'combo-translation-truth-table',
     myquestion: {},
     myanswer: { premises: ['A'], conclusion: 'B' },
-    options: { partialCredit: true, notation: 'hurley' },
+    options: { notation: 'hurley' },
+    partialcredit: true,
     getAnswer: () => ({ argumentLine: 'A // B' }),
   });
   assert.equal(result.successstatus, 'partial');
@@ -102,7 +104,8 @@ for (const partialCredit of [true, false]) {
         myproblemtype: 'combo-translation-truth-table',
         myquestion: {},
         myanswer: { premises: ['A'], conclusion: 'B' },
-        options: { partialCredit, notation: 'hurley' },
+        options: { notation: 'hurley' },
+        partialcredit: partialCredit,
         getAnswer: () => submission,
       });
       assert.equal(Object.hasOwn(result, 'points'), false);

@@ -61,14 +61,7 @@ function resolveTranslationText(rawPrompt, explicitSentence) {
 
 export default function SymbolicTranslation({ proof, savedState, onStateChange }) {
   const { logicSystem } = proof
-  const translation = proof.translation || proof.description || ''
-  const problem = typeof translation === 'string'
-    ? { prompt: translation, legend: proof.legend || '' }
-    : {
-        ...translation,
-        legend: proof.legend ?? translation.legend ?? '',
-        prompt: translation.prompt || proof.description || '',
-      }
+  const problem = { ...proof.translation, prompt: proof.translation.prompt || proof.description }
   const answer = proof.answer
   const isPhone = useIsPhone()
   const notation = getNotation(logicSystem)
@@ -113,13 +106,7 @@ export default function SymbolicTranslation({ proof, savedState, onStateChange }
     () => resolveTranslationText(rawPrompt, explicitSentence),
     [explicitSentence, rawPrompt]
   )
-  const symbolizationKeyRaw = problem?.symbolizationKey
-  // key lines
-  const symbolizationKey = Array.isArray(symbolizationKeyRaw)
-    ? symbolizationKeyRaw.filter(Boolean)
-    : (typeof symbolizationKeyRaw === 'string'
-      ? symbolizationKeyRaw.split('\n').map((line) => line.trim()).filter(Boolean)
-      : [])
+  const { symbolizationKey } = proof
   const legacyLegend = symbolizationKey.length === 0
     ? problem?.legend
     : ''

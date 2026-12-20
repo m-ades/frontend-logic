@@ -1,17 +1,10 @@
 import { formatNumber, roundNumber } from './numberUtils.js'
-// problem/grade display and submission response
 
 const PARTIAL_CREDIT_TYPES = [
   'truth-table',
   'combo-translation-truth-table',
   'combo-translation-derivation',
 ]
-
-// numeric score from validate response (top-level or submission)
-export function getSubmissionScore(resp) {
-  const raw = resp?.score ?? resp?.submission?.score
-  return raw != null && Number.isFinite(Number(raw)) ? Number(raw) : null
-}
 
 // allow partial score in sidebar for this proof type
 export function allowPartialForProof(proof, rawScore) {
