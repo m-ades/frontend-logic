@@ -5,7 +5,7 @@ import FormulaField from '../inputs/FormulaField.jsx'
 import SymbolButtonRow from '../../../ui/logic-engine/SymbolButtonRow.jsx'
 import { IDENTITY_BUTTON, SLASH_SEPARATOR_BUTTONS, THEREFORE_SEPARATOR_BUTTONS } from '../../../ui/logic-engine/symbolButtons.js'
 import { useDraftSave } from '../../../../hooks/useDraftSave.js'
-import { useProblemChecker } from '../../../../hooks/useProblemChecker.js'
+import { useProblemChecker } from '../../../../hooks/useProblemChecker.ts'
 import RichText from '../../../ui/RichText.jsx'
 import { tidyFormula } from '@logic-app/logic-engine/symbolic/formula.js'
 import { sanitizeRichHtml } from '../../../../utils/sanitizeRichHtml.js'
@@ -61,15 +61,7 @@ function resolveTranslationText(rawPrompt, explicitSentence) {
 
 export default function SymbolicTranslation({ proof, savedState, onStateChange }) {
   const { logicSystem } = proof
-  const translation = proof.translation || proof.description || ''
-  const problem = typeof translation === 'string'
-    ? { prompt: translation, legend: proof.legend || '' }
-    : {
-        ...translation,
-        legend: proof.legend ?? translation.legend ?? '',
-        prompt: translation.prompt || proof.description || '',
-        question_snapshot: proof.snapshot || {},
-      }
+  const problem = { ...proof.translation, prompt: proof.translation.prompt || proof.description }
   const answer = proof.answer
   const isPhone = useIsPhone()
   const notation = getNotation(logicSystem)
@@ -108,24 +100,15 @@ export default function SymbolicTranslation({ proof, savedState, onStateChange }
     lastSavedRef.current = state.ans
     onStateChange?.(state)
   }, 200)
-  const rawPrompt = problem?.prompt || problem?.question_snapshot?.prompt || ''
-  const explicitSentence = problem?.sentence || problem?.question_snapshot?.sentence || ''
+  const rawPrompt = problem?.prompt || ''
+  const explicitSentence = problem?.sentence || ''
   const { prompt, sentence } = useMemo(
     () => resolveTranslationText(rawPrompt, explicitSentence),
     [explicitSentence, rawPrompt]
   )
-  const symbolizationKeyRaw = problem?.symbolizationKey
-    ?? problem?.symbolization_key
-    ?? problem?.question_snapshot?.symbolizationKey
-    ?? problem?.question_snapshot?.symbolization_key
-  // key lines
-  const symbolizationKey = Array.isArray(symbolizationKeyRaw)
-    ? symbolizationKeyRaw.filter(Boolean)
-    : (typeof symbolizationKeyRaw === 'string'
-      ? symbolizationKeyRaw.split('\n').map((line) => line.trim()).filter(Boolean)
-      : [])
+  const { symbolizationKey } = proof
   const legacyLegend = symbolizationKey.length === 0
-    ? (problem?.legend || problem?.question_snapshot?.legend)
+    ? problem?.legend
     : ''
 
   const isPredicate = isPredicateLogicKey(symbolizationKey, allowIndexedSymbols) || promptImpliesPredicateLogic(rawPrompt)

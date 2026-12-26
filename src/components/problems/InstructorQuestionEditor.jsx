@@ -9,7 +9,7 @@ import {
   Stack,
   Typography,
 } from '@mui/material'
-import { fetchJson } from '../../utils/api.js'
+import { fetchJson } from '../../utils/api.ts'
 import { useAppRuntime } from '../../hooks/useAppRuntime.js'
 import {
   DEFAULT_LOGIC_SYSTEM,
@@ -21,11 +21,11 @@ import {
   parseAssumptionScopes,
 } from '@logic-app/logic-engine/proofArgumentExtractionScopes.js'
 import { findEmptyProofLine } from '@logic-app/logic-engine/proofArgumentExtractionJustifications.js'
-import { isKnownProblemType, problemTypeLabel } from '../../lib/problemTypes.js'
+import { isKnownProblemType, problemTypeLabel } from '../../lib/problemTypes.ts'
 import { getSingleSelectAnswerIndex } from '@logic-app/logic-engine/multiple-choice-utils.js'
 import { findQuestionWithoutAnswer } from './instructor-question-editor/choiceAnswers.js'
 import { deepMerge } from './instructor-question-editor/snapshotUtils.js'
-import { validateQuestionSnapshotFormulas } from './instructor-question-editor/snapshotValidation.js'
+import { validateQuestionSnapshotFormulas } from './instructor-question-editor/snapshotValidation.ts'
 import { validateDerivationRuleset } from './instructor-question-editor/ruleHelpers.js'
 import { AttemptLimitField } from './instructor-question-editor/AttemptLimitField.jsx'
 import { McEditorForm, buildMcSnapshot, getMcAnswerError } from './instructor-question-editor/McEditor.jsx'
@@ -75,8 +75,8 @@ const derivationEditor = {
   build: buildDerivationSnapshot,
   editValue: (proof) => ({
     prompt: proof.description ?? '',
-    premises: firstArray(proof.premises, proof.prems),
-    conclusion: proof.conclusion ?? proof.conc ?? '',
+    premises: firstArray(proof.premises),
+    conclusion: proof.conclusion ?? '',
     ruleset: { ...(proof.ruleset && typeof proof.ruleset === 'object' ? proof.ruleset : {}) },
   }),
   check: derivationError,
@@ -119,7 +119,7 @@ const EDITORS = {
       return {
         prompt: proof.description ?? tr.prompt ?? '',
         sentence: tr.sentence ?? '',
-        symbolizationKey: firstArray(tr.symbolizationKey),
+        symbolizationKey: firstArray(proof.symbolizationKey),
         answer: tr.answer ?? proof.answer ?? '',
       }
     },
@@ -202,24 +202,24 @@ const EDITORS = {
   'combo-translation-truth-table': {
     Form: ComboTruthTableEditorForm,
     build: (proof, value, existing, logicSystem) => buildComboSnapshot(proof, value, existing, 'comboTranslationTruthTable', logicSystem),
-    editValue: (proof) => comboValue(proof, proof.comboTranslationTruthTable || proof.snapshot || {}),
+    editValue: (proof) => comboValue(proof, proof.comboTranslationTruthTable || {}),
   },
   'combo-translation-derivation': {
     Form: ComboPromptEditorForm,
     build: (proof, value, existing, logicSystem) => buildComboSnapshot(proof, value, existing, 'comboTranslationDerivation', logicSystem),
-    editValue: (proof) => comboValue(proof, proof.comboTranslationDerivation || proof.snapshot || {}),
+    editValue: (proof) => comboValue(proof, proof.comboTranslationDerivation || {}),
   },
   'proof-argument-extraction': {
     Form: ProofArgumentExtractionEditorForm,
     build: buildProofArgumentExtractionSnapshot,
     editValue: (proof) => {
-      const snap = proof.questionSnapshot || proof.snapshot || {}
+      const snap = proof.questionSnapshot || {}
       return {
         prompt: snap.prompt ?? proof.description ?? '',
         premises: firstArray(proof.premises, snap.prems),
         lines: firstArray(proof.lines, snap.lines),
-        justifications: firstArray(proof.justifications, snap.justifications),
-        assumptionScopes: firstArray(proof.assumptionScopes ?? snap.assumptionScopes).map((scope) => ({ ...scope })),
+        justifications: firstArray(snap.justifications),
+        assumptionScopes: firstArray(snap.assumptionScopes).map((scope) => ({ ...scope })),
       }
     },
     check: (snapshot, value, built, logicSystem) => {

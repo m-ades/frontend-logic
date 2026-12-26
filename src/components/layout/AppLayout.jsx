@@ -13,7 +13,7 @@ import {
   gradebookSummaryQuery,
   studentDashboardQuery,
 } from "../../context/CoursesContext";
-import { clearStoredUser, fetchJson, getActiveUserId } from "../../utils/api.js";
+import { clearStoredUser, fetchJson, getActiveUserId } from "../../utils/api.ts";
 import { isInstructorRole } from "../../utils/auth.js";
 import { AppRuntimeProvider } from "../../context/AppRuntimeContext.jsx";
 import { createAppRuntime } from "../../runtime/appRuntime.js";

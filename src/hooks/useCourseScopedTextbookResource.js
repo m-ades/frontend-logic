@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useAppRuntime } from '@/hooks/useAppRuntime.js'
-import { fetchJson } from '@/utils/api.js'
+import { fetchJson } from '@/utils/api.ts'
 import { isTextbookAvailable } from '@/components/textbook/textbookAvailability.js'
 
 /** creates a course scoped textbook resource hook */

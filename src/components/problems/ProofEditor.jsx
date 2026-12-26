@@ -4,7 +4,7 @@ import { Box, IconButton, Stack, useMediaQuery, useTheme } from '@mui/material'
 import CloseIcon from '@mui/icons-material/Close'
 import DerivationTable from './derivation/DerivationTable.jsx'
 import useIsPhone from '../../hooks/useIsPhone.js'
-import { useProblemChecker } from '../../hooks/useProblemChecker.js'
+import { useProblemChecker } from '../../hooks/useProblemChecker.ts'
 import { useProblem } from './ProblemContext.jsx'
 
 const overlaySx = {

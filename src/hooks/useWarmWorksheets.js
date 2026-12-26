@@ -1,5 +1,5 @@
 import { useQueries } from '@tanstack/react-query'
-import { fetchJson, getActiveUserId } from '@/utils/api.js'
+import { fetchJson, getActiveUserId } from '@/utils/api.ts'
 import { savesSettled } from '@/utils/savesInFlight.js'
 
 // short since saved answers can change on another device after a prefetch

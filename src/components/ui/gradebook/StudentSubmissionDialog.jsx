@@ -6,7 +6,7 @@ import {
 } from '@mui/material'
 import { useAppRuntime } from '../../../hooks/useAppRuntime.js'
 import { fetchCourseGradebook } from '../../../context/CoursesContext.jsx'
-import { fetchJson } from '../../../utils/api.js'
+import { fetchJson } from '../../../utils/api.ts'
 import { formatEasternFromIso, splitEasternDateTime, toEasternIso } from '../../../utils/easternTime.js'
 import { getExtensionDueLabel } from '../../../utils/assignmentStatus.js'
 import { formatStudentDisplayName } from '../../../utils/GradebookUtils.js'

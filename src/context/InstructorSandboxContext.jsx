@@ -18,7 +18,7 @@ import {
 import { calculateAverage, excludeNonStudents } from '../utils/GradebookUtils.js'
 import { formatChapterLabel, formatSubchapterLabel } from '../utils/chapterLabels.js'
 
-const STORAGE_KEY = 'logicapp_instructor_sandbox_state_v3'
+const STORAGE_KEY = 'logicapp_instructor_sandbox_state_v4'
 const InstructorSandboxContext = createContext(null)
 
 const isPlainObject = (value) => (

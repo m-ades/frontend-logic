@@ -14,7 +14,7 @@ import { useAssignmentSession } from '@/hooks/useAssignmentSession.js'
 import { worksheetProgress } from '@/utils/problemHelpers.js'
 import { useAppRuntime } from '@/hooks/useAppRuntime.js'
 import { useLiveWorksheet, useSandboxWorksheet } from '@/hooks/useWorksheet.js'
-import { getActiveUserId } from '@/utils/api.js'
+import { getActiveUserId } from '@/utils/api.ts'
 
 // a chapter's linked practice sets solved inline beside the textbook
 export default function EmbeddedPracticePane({

@@ -1,15 +1,15 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { fetchJson, getActiveUserId } from '../utils/api.js'
+import { fetchJson, getActiveUserId } from '../utils/api.ts'
 import { hasStaffAccess } from '../utils/auth.js'
 import { worksheetQuery } from './useWarmWorksheets.js'
 import { useAppRuntime } from './useAppRuntime.js'
 import { useActiveLogicSystem } from './useActiveLogicSystem.js'
 import { useProofState } from './useproofstate.js'
-import { ASSIGNMENT_SUBMISSION_EVENT } from '../utils/submissionRuntime.js'
+import { ASSIGNMENT_SUBMISSION_EVENT } from '../utils/submissionRuntime.ts'
 import { DEFAULT_LOGIC_SYSTEM, normalizeLogicSystem } from '../lib/logicSystems.js'
-import { mapQuestionToProof, logicSystemForQuestionType } from '../lib/mapQuestionToProof.js'
-import { savedStateFromSubmission } from '../lib/savedState.js'
+import { mapQuestionToProof, logicSystemForQuestionType } from '../lib/mapQuestionToProof.ts'
+import { savedStateFromSubmission } from '../lib/savedState.ts'
 
 const GRADE_QUERY_KEYS = ['user-grades', 'analytics-student', 'gradebook-summary']
 

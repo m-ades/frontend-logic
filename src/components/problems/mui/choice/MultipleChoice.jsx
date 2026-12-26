@@ -2,7 +2,7 @@ import { useState, useEffect, useId, useMemo } from 'react'
 import { Box } from '@mui/material'
 import ProblemFrame from '../frame/ProblemFrame.jsx'
 import { FieldsetChoiceGroup, SubquestionChoiceList } from './ChoiceGroup.jsx'
-import { useProblemChecker } from '../../../../hooks/useProblemChecker.js'
+import { useProblemChecker } from '../../../../hooks/useProblemChecker.ts'
 import {
   getCompositeSubquestions,
   getSingleSelectAnswerIndex,
@@ -70,7 +70,6 @@ export default function MultipleChoice({ proof, savedState, onStateChange }) {
   const checker = useProblemChecker({
     answer,
     question: problem,
-    options: { partialCredit: Boolean(proof.partialCredit ?? problem?.partialCredit) },
     getAnswer: () => (
       isComposite
         ? { answers: selectedValue }

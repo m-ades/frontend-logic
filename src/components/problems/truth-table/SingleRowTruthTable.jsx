@@ -16,7 +16,7 @@ import ProblemFrame from '../mui/frame/ProblemFrame.jsx'
 import TruthTableFeedback from './TruthTableFeedback.jsx'
 import TruthTableGrid from './TruthTableGrid.jsx'
 import { buildAlignedTruthTableHeader, isAtomicTruthTableToken } from './truthTableUi.js'
-import { useProblemChecker } from '../../../hooks/useProblemChecker.js'
+import { useProblemChecker } from '../../../hooks/useProblemChecker.ts'
 import { rowsEqual } from '../../../utils/tablePerf.js'
 import { useDraftSave } from '../../../hooks/useDraftSave.js'
 import { getNotation } from '../../../lib/logicSystems.js'
@@ -132,7 +132,6 @@ export default function SingleRowTruthTable({ proof, savedState, onStateChange }
   const checker = useProblemChecker({
     answer: expectedAnswer,
     question: problem,
-    options: { partialCredit: Boolean(proof.partialCredit ?? problem?.partialCredit) },
     getAnswer: () => buildDraftState(rowInputs, compoundInput),
     reset: () => {
       setRowInputs(resetRow)

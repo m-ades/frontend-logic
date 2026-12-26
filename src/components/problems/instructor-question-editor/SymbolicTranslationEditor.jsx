@@ -12,7 +12,7 @@ export function buildSymbolicTranslationSnapshot(proof, edited, existing, logicS
   const tr = proof.translation || {}
   const e = existing && typeof existing === 'object' ? existing : {}
   const prompt = edited.prompt ?? tr.prompt ?? proof.description ?? ''
-  const rawKey = Array.isArray(edited.symbolizationKey) ? edited.symbolizationKey : (tr.symbolizationKey || [])
+  const rawKey = Array.isArray(edited.symbolizationKey) ? edited.symbolizationKey : proof.symbolizationKey
   const symbolizationKey = rawKey.filter((x) => x != null && String(x).trim() !== '')
   const answer = normalizeTranslationAnswerInput(edited.answer ?? proof.answer ?? tr.answer ?? '', logicSystem)
   const patch = { [typeKey(e)]: 'symbolic-translation', prompt, symbolizationKey, answer }
@@ -27,7 +27,7 @@ export function SymbolicTranslationEditorForm({ proof, value, onChange, logicSys
   const symbols = getSymbols(logicSystem)
   const prompt = value.prompt ?? tr.prompt ?? proof?.description ?? ''
   const sentence = value.sentence ?? tr.sentence ?? ''
-  const symbolizationKey = Array.isArray(value.symbolizationKey) ? value.symbolizationKey : (tr.symbolizationKey || [])
+  const symbolizationKey = Array.isArray(value.symbolizationKey) ? value.symbolizationKey : proof.symbolizationKey
   const answer = value.answer ?? proof?.answer ?? tr?.answer ?? proof?.solution ?? ''
   const keyList = Array.isArray(symbolizationKey) && symbolizationKey.length > 0 ? symbolizationKey : ['']
   const updateKey = (idx, str) => {

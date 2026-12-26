@@ -392,10 +392,9 @@ export function buildDisplaySolutionTables(solution, fallbackTables = [], defaul
 }
 
 // grades a table in the browser for practice, the checker hook sends assignments to the api
-export async function gradeTruthTableLocally({ submissionData, question, options = {} }) {
-  const kind = question.truthTable?.kind || question.truth_table?.kind || 'formula'
+export async function gradeTruthTableLocally({ submissionData, question, options, partialCredit }) {
+  const { kind } = question.truthTable
   const answer = computeTruthTableAnswer(question, options)
-  const partialCredit = Boolean(options.partialcredit ?? options.partialCredit ?? options.partial_credit)
   const result = await checkers[`${kind}-truth-table`](question, answer, submissionData, partialCredit, true, options)
   return { successstatus: result.successstatus, score: result.score }
 }

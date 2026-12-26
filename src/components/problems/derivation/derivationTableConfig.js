@@ -86,16 +86,9 @@ predicate mode shows predicate constant and variable rows
 propositional mode shows only sentence letters with no quantifiers
 */
 export function getDerivationKeyboardConfig(proof, { symbols, syntax, allowIndexedSymbols }) {
-  const qSnap = proof?.questionSnapshot ?? proof?.snapshot ?? proof?.question_snapshot
-  const rawKey =
-    proof?.symbolizationKey ??
-    proof?.snapshot?.symbolizationKey ??
-    proof?.question_snapshot?.symbolizationKey ??
-    qSnap?.symbolizationKey ??
-    qSnap?.symbolization_key
-  const key = Array.isArray(rawKey) ? rawKey : []
+  const key = proof.symbolizationKey
   const premises = Array.isArray(proof?.premises) ? proof.premises : []
-  const conclusion = proof?.conclusion ?? proof?.conc ?? ''
+  const conclusion = proof?.conclusion ?? ''
   const formulaText = [...premises, conclusion].filter(Boolean).map(String).join(' ')
   const extraSymbolButtons = getProofSymbolButtons({
     symbols,

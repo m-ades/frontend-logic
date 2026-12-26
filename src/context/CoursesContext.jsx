@@ -1,5 +1,5 @@
 import { createContext, useContext, useReducer } from "react";
-import { fetchJson, getStoredUser } from "../utils/api.js";
+import { fetchJson, getStoredUser } from "../utils/api.ts";
 import { queryClient } from "../queryClient.js";
 import { DEFAULT_LOGIC_SYSTEM, normalizeLogicSystem } from "../lib/logicSystems.js";
 import { sortAssignmentsBySubchapter } from "../utils/assignmentSort.js";

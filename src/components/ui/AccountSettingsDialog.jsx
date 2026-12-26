@@ -19,7 +19,7 @@ import {
 } from "@mui/material";
 import { Visibility, VisibilityOff, Logout as LogoutIcon } from "@mui/icons-material";
 import { logout, useAuthDispatch, useAuthState } from "../../context/AuthContext.jsx";
-import { fetchJson } from "../../utils/api.js";
+import { fetchJson } from "../../utils/api.ts";
 import useMobileLogicKeyboardEnabled, { setMobileLogicKeyboardEnabled } from "../../hooks/useMobileLogicKeyboardEnabled.js";
 import {
   PASSWORD_POLICY,

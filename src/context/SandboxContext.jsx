@@ -8,7 +8,7 @@ import {
 } from '../sandbox/mockData.js'
 import { buildGradebookSummary, buildStudentDashboard, isPastDue } from '../sandbox/sandboxAnalytics.js'
 
-const STORAGE_KEY = 'logicapp_sandbox_state_v2'
+const STORAGE_KEY = 'logicapp_sandbox_state_v3'
 const SandboxContext = createContext(null)
 
 const readStoredState = () => {

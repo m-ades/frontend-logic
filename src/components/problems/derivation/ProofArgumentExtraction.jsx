@@ -8,7 +8,7 @@ import ProofEditor from '../ProofEditor.jsx'
 import FormulaField from '../mui/inputs/FormulaField.jsx'
 import SymbolButtonRow from '../../ui/logic-engine/SymbolButtonRow.jsx'
 import { getProofSymbolButtons, THEREFORE_SEPARATOR_BUTTONS } from '../../ui/logic-engine/symbolButtons.js'
-import { useProblemChecker } from '../../../hooks/useProblemChecker.js'
+import { useProblemChecker } from '../../../hooks/useProblemChecker.ts'
 import { getNotation, getSymbols } from '../../../lib/logicSystems.js'
 import getFormulaClass from '@logic-app/logic-engine/symbolic/formula.js'
 import getSyntax from '@logic-app/logic-engine/symbolic/libsyntax.js'
@@ -87,10 +87,7 @@ export default function ProofArgumentExtraction({ proof, savedState, onStateChan
   const isPhone = useIsPhone()
   const argumentInputRef = useRef(null)
   const [resetVersion, setResetVersion] = useState(0)
-  const snapshot = proof?.questionSnapshot
-    ?? proof?.snapshot
-    ?? proof
-    ?? {}
+  const snapshot = proof.questionSnapshot
   const premises = useMemo(
     () => (Array.isArray(snapshot?.prems) ? snapshot.prems : []),
     [snapshot?.prems]
@@ -151,7 +148,7 @@ export default function ProofArgumentExtraction({ proof, savedState, onStateChan
   const checker = useProblemChecker({
     answer: null,
     question: snapshot,
-    options: { ...(proof?.options || snapshot?.options || {}), logicSystem, notation },
+    options: { ...proof.options, logicSystem, notation },
     getAnswer: () => ({
       argumentLine,
       proof: unwrapProof(derivationState),

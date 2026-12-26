@@ -11,7 +11,7 @@ import LogicProblem from './LogicProblem.jsx'
 import { ProblemContext } from './ProblemContext.jsx'
 import { allowPartialForProof, displayScoreForProof } from '../../utils/problemHelpers.js'
 import InstructorQuestionEditor from './InstructorQuestionEditor.jsx'
-import { PROBLEM_TYPES, blankProblem, problemSectionLabel } from '../../lib/problemTypes.js'
+import { PROBLEM_TYPES, blankProblem, problemSectionLabel } from '../../lib/problemTypes.ts'
 import { updateRulebookForProblem, useLayoutDispatch } from '../../context/LayoutContext.jsx'
 import QuestionAttemptOverrideDialog from '../ui/assignments/QuestionAttemptOverrideDialog.jsx'
 import useIsPhone from '../../hooks/useIsPhone.js'
@@ -30,6 +30,8 @@ const panelContentSx = {
   maxWidth: '100%',
   WebkitOverflowScrolling: 'touch',
 }
+
+const sectionOf = (proof) => problemSectionLabel(proof.storedType ?? proof.type)
 
 function a11yProps(index) {
   return {
@@ -193,9 +195,9 @@ export default function ProblemTabs({
           {proofs.map((proof, idx) => {
             const pointsPerQuestion = proofs.length > 0 ? 100 / proofs.length : 0
             const maxLabel = formatNumber(pointsPerQuestion)
-            const sectionLabel = problemSectionLabel(proof.type)
+            const sectionLabel = sectionOf(proof)
             const startsSection = groupQuestionsByType
-              && (idx === 0 || problemSectionLabel(proofs[idx - 1]?.type) !== sectionLabel)
+              && (idx === 0 || sectionOf(proofs[idx - 1]) !== sectionLabel)
             const isCorrect = completedProofs.has(proof.id)
             const isLockedOut = !isCorrect
               && Number.isFinite(proof.attemptLimit)

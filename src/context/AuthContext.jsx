@@ -4,7 +4,7 @@ import {
   getStoredUser,
   setStoredUser,
   setUnauthorizedHandler,
-} from "../utils/api.js";
+} from "../utils/api.ts";
 import { normalizeRole } from "../utils/auth.js";
 
 const AuthStateContext = createContext();

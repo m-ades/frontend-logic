@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { localCheck } from '../src/lib/logic-engine/common.js';
+import { localCheck } from '../src/lib/logic-engine/common.ts';
 import { computeTruthTableAnswer } from '@logic-app/logic-engine/truthTableAnswer.js';
-import { mapQuestionToProof } from '../src/lib/mapQuestionToProof.js';
+import { mapQuestionToProof } from '../src/lib/mapQuestionToProof.ts';
 
 test('local standalone choices accept correct selections with empty composite fields', async () => {
   for (const [answer, correct, incorrect] of [
@@ -20,9 +20,8 @@ test('local standalone choices accept correct selections with empty composite fi
         myquestion: proof.multipleChoice,
         myproblemtype: 'multiple-choice',
         myanswer: proof.answer,
+        partialcredit: false,
         getAnswer: () => selection,
-        getIndicatorStatus: () => ({ savestatus: 'unsaved' }),
-        setIndicator: () => {},
       });
       assert.equal(result.successstatus, status);
       assert.equal(result.score, status === 'correct' ? 100 : 0);
@@ -37,10 +36,8 @@ test('local choices still earn one hundred or zero inside a single subquestion',
       const result = await localCheck({
         myquestion: { subquestions: [{ answerIndex: 1 }] },
         myproblemtype: 'multiple-choice',
-        options: { partialCredit },
+        partialcredit: partialCredit,
         getAnswer: () => ({ answers: [selection] }),
-        getIndicatorStatus: () => ({ savestatus: 'unsaved' }),
-        setIndicator: () => {},
       });
       assert.equal(result.score, score);
       assert.equal(result.successstatus, score === 100 ? 'correct' : 'incorrect');
@@ -66,10 +63,8 @@ test('local composite choices keep legacy subquestions and partial credit', asyn
         myquestion: proof.multipleChoice,
         myproblemtype: 'multiple-choice',
         myanswer: proof.answer,
-        options: { partialCredit: proof.partialCredit },
+        partialcredit: proof.partialCredit,
         getAnswer: () => ({ answers }),
-        getIndicatorStatus: () => ({ savestatus: 'unsaved' }),
-        setIndicator: () => {},
       });
       assert.equal(result.successstatus, status);
       assert.equal(result.score, score);
@@ -82,10 +77,9 @@ test('local combo feedback retains partial status and returns its percentage', a
     myproblemtype: 'combo-translation-truth-table',
     myquestion: {},
     myanswer: { premises: ['A'], conclusion: 'B' },
-    options: { partialCredit: true, notation: 'hurley' },
+    options: { notation: 'hurley' },
+    partialcredit: true,
     getAnswer: () => ({ argumentLine: 'A // B' }),
-    getIndicatorStatus: () => ({ savestatus: 'unsaved' }),
-    setIndicator: () => {},
   });
   assert.equal(result.successstatus, 'partial');
   assert.equal(Object.hasOwn(result, 'points'), false);
@@ -110,10 +104,9 @@ for (const partialCredit of [true, false]) {
         myproblemtype: 'combo-translation-truth-table',
         myquestion: {},
         myanswer: { premises: ['A'], conclusion: 'B' },
-        options: { partialCredit, notation: 'hurley' },
+        options: { notation: 'hurley' },
+        partialcredit: partialCredit,
         getAnswer: () => submission,
-        getIndicatorStatus: () => ({ savestatus: 'unsaved' }),
-        setIndicator: () => {},
       });
       assert.equal(Object.hasOwn(result, 'points'), false);
       assert.equal(result.score,
